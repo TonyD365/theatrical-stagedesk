@@ -539,7 +539,8 @@ public final class SelfTest {
             {"history-redo", "2", "CLR"},
             {"color-spaces", "2", "CLR"},
             {"ml-fold", "2", "CLR"},
-            {"output-side", "2", "CLR"}, {"gel-picker", "2", "CLR"}, {"cue-partition", "2", "CLR"}};
+            {"output-side", "2", "CLR"}, {"gel-picker", "2", "CLR"}, {"cue-partition", "2", "CLR"},
+            {"a3d", "1", "CLR"}, {"ms-edit", "1", "CLR"}};
         if (j >= 0 && j < clShots.length) {
             String[] c = clShots[j];
             if (at == 0) {
@@ -893,6 +894,54 @@ public final class SelfTest {
                         en.mlStart = 0;
                         en.displays.open(1, dev.tonyd365.stagedesk.desk.Displays.MLCTRL);
                         faceMonitor2(server);
+                    }
+                    if (c[0].equals("a3d")) {
+                        // Augment3d: a front truss of spots and LEDs aimed at two places of the floor, one place staged
+                        var en = d.engine;
+                        var lib = dev.tonyd365.stagedesk.desk.DeskEngine.LIBRARY.stream().map(dev.tonyd365.stagedesk.desk.DeskEngine.FixtureType::name).toList();
+                        en.selection = new int[0];
+                        for (int k = 0; k < 8; k++) {
+                            int ch = 100 + k;
+                            en.type[ch] = lib.indexOf(k < 5 ? "Spot 14ch" : "LED Fresnel");
+                            en.g5b.setWorld(ch, -7 + k * 2, 6, -6 + (k % 2) * 2, 0);
+                        }
+                        en.selection = new int[] {100, 101, 102, 103, 104, 105, 106, 107};
+                        en.setParam(dev.tonyd365.stagedesk.desk.DeskEngine.INT, 80);
+                        en.selection = new int[] {100, 101, 102};
+                        en.g5b.aimFloor(-3, 4);
+                        en.selection = new int[] {103, 104};
+                        en.g5b.aimFloor(5, 6);
+                        en.selection = new int[] {102, 103};
+                        en.g5b.camera(1);
+                        en.displays.open(0, dev.tonyd365.stagedesk.desk.Displays.VIEW3D);
+                        faceMonitor(server);
+                    }
+                    if (c[0].equals("ms-edit")) {
+                        // the Magic Sheet in edit mode: a box with targets inside it, a line, text and channels, the line picked up
+                        var en = d.engine;
+                        en.aboutCh = -1;
+                        en.msObj.clear();
+                        en.msStyle.clear();
+                        int base = dev.tonyd365.stagedesk.desk.DeskLayout.LAYOUT_CELLS + 15 * 1;
+                        en.msObj.put(base - 15 + 3, "TEXT Front of house");
+                        en.msObj.put(base + 15, "BOX 1");
+                        en.msStyle.put(base + 15, new int[] {6, 3, 0, 2, 0});
+                        en.msObj.put(base + 16, "GROUP 1");
+                        en.msObj.put(base + 17, "GROUP 2");
+                        en.msObj.put(base + 18, "CP 1");
+                        en.msObj.put(base + 31, "MACRO 1");
+                        en.msObj.put(base + 32, "CUE 1");
+                        en.msObj.put(base + 60, "LINE 1");
+                        en.msStyle.put(base + 60, new int[] {8, 1, 0, 2, 4});
+                        en.msObj.put(base + 75, "TEXT Washes");
+                        for (int k = 0; k < 6; k++) {
+                            en.sheetCell[100 + k] = base + 77 + k;
+                        }
+                        en.layoutEdit = true;
+                        en.msPick = base + 60;
+                        en.displays.open(0, dev.tonyd365.stagedesk.desk.Displays.SHEET);
+                        en.displays.scroll[0] = 31;
+                        faceMonitor(server);
                     }
                     if (c[0].equals("output-side")) {
                         var en = d.engine;

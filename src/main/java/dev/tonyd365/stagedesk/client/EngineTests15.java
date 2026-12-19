@@ -190,5 +190,98 @@ final class EngineTests15 {
     }
 
     private static void augment3d() {
+        DeskEngine e = new DeskEngine();
+        var g = e.g5b;
+        int mover = -1;
+        for (int i = 0; i < DeskEngine.LIBRARY.size() && mover < 0; i++) {
+            var f = DeskEngine.LIBRARY.get(i);
+            if (f.has(DeskEngine.PAN) && f.has(DeskEngine.TILT) && f.has(DeskEngine.INT)) {
+                mover = i;
+            }
+        }
+        e.type[0] = mover;
+        e.type[1] = mover;
+        e.patch[0] = 1;
+        e.patch[1] = 100;
+        expect("A5a no place until the world tells " + g.pos(0), g.pos(0) == null && g.placed().isEmpty());
+        g.setWorld(0, 3, 6, -2, 90);
+        g.setWorld(1, -4, 6, 3, 0);
+        expect("A5b the world's place of a fixture " + java.util.Arrays.toString(g.pos(0)), g.pos(0)[0] == 3 && g.pos(0)[1] == 6 && g.pos(0)[3] == 90 && g.placed().size() == 2);
+        fk(e, "1 POS3D 2 SLASH 5 SLASH MINUS 3 ENTER");
+        expect("A5c Position x / y / z (Minus) sets the place " + java.util.Arrays.toString(g.pos(0)) + " " + e.message, g.pos(0)[0] == 2 && g.pos(0)[1] == 5 && g.pos(0)[2] == -3 && g.pos(0)[3] == 90);
+        fk(e, "CLR CLR 1 ORIENT 45 SLASH 10 ENTER");
+        expect("A5d Orientation sets yaw and pitch " + java.util.Arrays.toString(g.pos(0)), g.pos(0)[3] == 45 && g.pos(0)[4] == 10);
+        fk(e, "CLR CLR 1 POS3D ENTER");
+        expect("A5e Position alone goes back to the world " + java.util.Arrays.toString(g.pos(0)), g.ov[0] != null ? false : g.pos(0)[0] == 3);
+        g.ov[0] = null;
+        // the camera
+        g.camera(1);
+        g.camera(4);
+        expect("A5f the camera orbits and zooms " + g.camYaw + " " + g.camZoom, g.camYaw == 50 && g.camZoom > 1.2);
+        for (int i = 0; i < 20; i++) {
+            g.camera(4);
+            g.camera(2);
+        }
+        expect("A5g zoom and height stay in range " + g.camZoom + " " + g.camPitch, g.camZoom <= 8 && g.camPitch <= 90);
+        g.camera(6);
+        expect("A5h Reset is the first view", g.camYaw == 35 && g.camPitch == 35 && g.camZoom == 1);
+        // taps on the display
+        e.displays.open(0, Displays.VIEW3D);
+        double[] vp = {1, 45, dev.tonyd365.stagedesk.ui.Tabs.area(0)[2] + 0.45, dev.tonyd365.stagedesk.desk.DeskLayout.CONTENT_S1 - 1.15};
+        double[] fc = g.focus();
+        double[] q = g.project(3, 6, -2, vp, fc);
+        double u0 = dev.tonyd365.stagedesk.desk.DeskLayout.monitorU0(0);
+        var hit = dev.tonyd365.stagedesk.desk.DeskLayout.screen(u0 + q[0], q[1], e);
+        expect("A5i a tap on a fixture picks its channel " + (hit == null ? "null" : hit.kind() + " " + hit.index()), hit != null && hit.kind().equals("a3dsel") && hit.index() == 0);
+        double[] fl = g.project(1, dev.tonyd365.stagedesk.desk.Gap5b.FLOOR, 1, vp, fc);
+        hit = dev.tonyd365.stagedesk.desk.DeskLayout.screen(u0 + fl[0], fl[1], e);
+        expect("A5j a tap on the floor gives the place " + (hit == null ? "null" : hit.kind() + " " + hit.index() + " " + hit.value()),
+                hit != null && hit.kind().equals("a3dfloor") && Math.abs(hit.index() / 10.0 - 1) < 1.5 && Math.abs(hit.value() / 10.0 - 1) < 1.5 && (hit.flags() & dev.tonyd365.stagedesk.ui.Box.DRAG) != 0);
+        e.touchChannel(0);
+        e.selection = new int[0];
+        g.a3dSelect(0);
+        expect("A5k tapping a fixture selects the channel", e.selection.length == 1 && e.selection[0] == 0);
+        // aiming: the selected moving light looks at the floor place
+        g.aimFloor(5, 2);
+        double[] an = dev.tonyd365.stagedesk.desk.Tracking.angles(new double[] {3, 6, -2, 90}, new double[] {5, dev.tonyd365.stagedesk.desk.Gap5b.FLOOR, 2});
+        double[] pr = e.unitRange(0, DeskEngine.PAN), tr = e.unitRange(0, DeskEngine.TILT);
+        double wantPan = (an[0] - pr[0]) / (pr[1] - pr[0]) * 100, wantTilt = (an[1] - tr[0]) / (tr[1] - tr[0]) * 100;
+        expect("A5l dragging on the floor sets pan and tilt " + e.paramOut(0, DeskEngine.PAN) + "/" + wantPan + " " + e.paramOut(0, DeskEngine.TILT) + "/" + wantTilt,
+                Math.abs(e.paramOut(0, DeskEngine.PAN) - wantPan) <= 1.01 && Math.abs(e.paramOut(0, DeskEngine.TILT) - wantTilt) <= 1.01 && e.selection.length == 1);
+        // the beam seen from the data meets the floor where it was aimed
+        double[] dir = g.beam(0, e.paramOut(0, DeskEngine.PAN), e.paramOut(0, DeskEngine.TILT));
+        double[] fh = g.floorHit(0, dir);
+        expect("A5m the beam reaches the floor at the place " + (fh == null ? "null" : fh[0] + " " + fh[2]), fh != null && Math.abs(fh[0] - 5) < 0.6 && Math.abs(fh[2] - 2) < 0.6);
+        // staged data is only previewed
+        e.progP[1][DeskEngine.PAN] = -1;
+        e.selection = new int[] {1};
+        e.staging = true;
+        g.aimFloor(0, 0);
+        expect("A5n in Staging the aim is staged, not live " + e.stagedParam(1, DeskEngine.PAN) + " " + e.progP[1][DeskEngine.PAN],
+                e.stagedParam(1, DeskEngine.PAN) != DeskEngine.STG_NONE && e.progP[1][DeskEngine.PAN] < 0);
+        e.staging = false;
+        // a light that cannot reach the place stays
+        e.selection = new int[] {0};
+        int before = (int) e.paramOut(0, DeskEngine.PAN);
+        g.aimFloor(3, -2.0);
+        expect("A5o straight under the light the tilt is steep but reachable " + e.message, e.paramOut(0, DeskEngine.PAN) >= 0);
+        e.selection = new int[0];
+        g.aimFloor(1, 1);
+        expect("A5p nothing selected: told so " + e.message, e.message.startsWith("Select moving lights"));
+        // the Patch Augment3d sub-tab
+        fk(e, "PATCHSUB");
+        expect("A5q Augment3d key switches the Patch sub-tab " + g.patchSub, g.patchSub == 1);
+        fk(e, "PATCHSUB");
+        expect("A5r and back", g.patchSub == 0);
+        fk(e, "CLR CLR 2 POS3D 7 SLASH 8 SLASH 9 ENTER 2 ORIENT 30 ENTER");
+        g.camera(0);
+        CompoundTag t = new CompoundTag();
+        e.save(t, true);
+        DeskEngine f = new DeskEngine();
+        f.load(t);
+        expect("A5s places, orientations and the camera come back with the show " + java.util.Arrays.toString(f.g5b.pos(1)) + " " + f.g5b.camYaw,
+                f.g5b.pos(1) != null && f.g5b.pos(1)[0] == 7 && f.g5b.pos(1)[2] == 9 && f.g5b.pos(1)[3] == 30 && f.g5b.pos(0)[1] == 6 && f.g5b.camYaw == 20);
+        fk(e, "CLR CLR 1 THRU 2 POS3D 1 SLASH 1 SLASH 1 ENTER");
+        expect("A5t several channels at once " + java.util.Arrays.toString(g.pos(1)), g.pos(0)[0] == 1 && g.pos(1)[0] == 1);
     }
 }

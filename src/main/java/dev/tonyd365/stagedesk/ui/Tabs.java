@@ -479,6 +479,11 @@ public final class Tabs {
             root.flags(Box.WHEEL);
         }
         root.data = d;
+        if (tab == Displays.PATCH) {
+            // the Patch sub-tabs: the patch itself and Augment3d (a place and an orientation for each channel)
+            root.add(Box.at(34.5, 45.5, CONTENT_S1 - 0.95, CONTENT_S1 - 0.05).noClip().paint("sheetPan", e.g5b.patchSub == 0 ? "Augment3d" : "Patch")
+                    .hit(new Hit("key", 0, "PATCHSUB", 0)));
+        }
         if (d != null) {
             d.extra.forEach(root::add);
             if (blueList(tab)) {
@@ -982,7 +987,16 @@ public final class Tabs {
     public static Box view3d(DeskEngine e, int m) {
         Box root = rootBox(new Hit("none", 0, null, 0));
         root.add(text(0.5, 20, CONTENT_S1 - 0.05, 0.7, 0, ORANGE, "Augment3d"));
-        root.add(Box.at(1, 45, area(m)[2] + 0.45, 24.0).noClip().paint("view3d", null));
+        // the camera: orbit, look down / level, zoom, first view
+        String[] lab = {"<", ">", "^", "v", "+", "-", "Reset"};
+        double x = 27;
+        for (int i = 0; i < lab.length; i++) {
+            double w = i == 6 ? 4.2 : 2.2;
+            root.add(Box.at(x, x + w, CONTENT_S1 - 0.95, CONTENT_S1 - 0.05).noClip().paint("sheetPan", lab[i]).hit(new Hit("a3dcam", i, null, 0)));
+            x += w + 0.4;
+        }
+        double[] vp = {1, 45, area(m)[2] + 0.45, CONTENT_S1 - 1.15};
+        root.add(Box.at(vp[0], vp[1], vp[2], vp[3]).noClip().paint("view3d", vp).flags(Box.DRAG).hit((hx, hs) -> e.g5b.a3dHit(hx, hs, vp, Box.DRAG)));
         return root;
     }
 

@@ -272,7 +272,10 @@ final class DisplayRenderer {
                 }
             }
             case Displays.PATCH -> {
-                if (e.patchByAddress) {
+                if (e.g5b.patchSub == 1) {
+                    list(e, m, "Patch: Augment3d", new String[] {"Chan", "Type", "X", "Y", "Z", "Yaw", "Pitch", "Roll"},
+                            new double[] {1, 6, 21, 25.5, 30, 34.5, 38.5, 42.5}, a3dRows(e));
+                } else if (e.patchByAddress) {
                     list(e, m, "Patch", new String[] {"Address", "Chan", "Type", "Label", "Output"},
                             new double[] {1, 4.4, TYPE_X0, TYPE_X1 + 0.5, 31}, patchAddrRows(e));
                 } else {
@@ -1386,56 +1389,113 @@ final class DisplayRenderer {
             };
             text(l, 2, b.s1, 0.9, i == 0 ? TXT : GREY);
         });
-        // Augment3d: top view of the fixtures on the universe, around the desk, lit by their output
+        // Augment3d: the rig seen from a camera that orbits the stage; fixtures where the world (or the Patch Augment3d tab) puts them,
+        // their beams to the floor, players and Focus Points; staged pan and tilt in orange
         PAINTERS.put("view3d", (e, b) -> {
-            frame(b.x0, b.x1, b.s0, b.s1, 0x2A2B2E, 0x08090A);
-            double cx = 23, cs = (b.s0 + b.s1) / 2 - 1.1, sc = 0.9 * Math.min(1, (b.s1 - b.s0) / 19.8);
-            rect(cx - 6 * sc * 0.9, cx, cs - 0.4, cs + 0.4, 0x8E9BAD);
-            textC("desk", cx - 3, cx, cs - 0.6, 0.4, DIM);
-            int[] r = curBe.rig;
-            for (int i = 0; i + 2 < r.length; i += 3) {
-                double x = cx - r[i] * sc, s = cs + r[i + 1] * sc;
-                if (x < 1.5 || x > 44.5 || s < b.s0 + 0.4 || s > b.s1 - 0.4) {
-                    continue;
+            double[] vp = (double[]) b.data;
+            var g = e.g5b;
+            frame(vp[0], vp[1], vp[2], vp[3], 0x2A2B2E, 0x08090A);
+            double[] fc = g.focus();
+            // the floor: dots every two (or four) blocks, the desk at the middle
+            int gs = fc[3] > 24 ? 4 : 2;
+            for (double gx = Math.floor((fc[0] - fc[3] * 1.2) / gs) * gs; gx <= fc[0] + fc[3] * 1.2; gx += gs) {
+                for (double gz = Math.floor((fc[2] - fc[3] * 1.2) / gs) * gs; gz <= fc[2] + fc[3] * 1.2; gz += gs) {
+                    double[] q = g.project(gx, dev.tonyd365.stagedesk.desk.Gap5b.FLOOR, gz, vp, fc);
+                    if (q[0] > vp[0] + 0.2 && q[0] < vp[1] - 0.2 && q[1] > vp[2] + 0.2 && q[1] < vp[3] - 0.2) {
+                        rect(q[0] - 0.05, q[0] + 0.05, q[1] - 0.05, q[1] + 0.05, gx == 0 || gz == 0 ? 0x4A4D55 : 0x2E3036);
+                    }
                 }
-                int ch = r[i + 2];
-                float lv = ch < 0 ? 0 : e.output(ch) / 100F;
-                int c = ch >= 0 && e.fixture(ch).has(DeskEngine.RED)
-                        ? ((int) (e.paramLive(ch, DeskEngine.RED) * 2.55F * lv) << 16) | ((int) (e.paramLive(ch, DeskEngine.GREEN) * 2.55F * lv) << 8) | (int) (e.paramLive(ch, DeskEngine.BLUE) * 2.55F * lv)
-                        : ((int) (255 * lv) << 16) | ((int) (235 * lv) << 8) | (int) (190 * lv);
-                frame(x - 0.5, x + 0.5, s - 0.5, s + 0.5, 0x808080, c);
-                textC(ch < 0 ? "?" : Integer.toString(ch + 1), x - 1, x + 1, s - 0.6, 0.4, GREY);
             }
-            // players (the trackables) and Focus Points, drawn like the fixtures: the desk's frame, 1 block = sc
+            double[] dq = g.project(0, dev.tonyd365.stagedesk.desk.Gap5b.FLOOR, 0, vp, fc);
+            rect(dq[0] - 0.4, dq[0] + 0.4, dq[1] - 0.25, dq[1] + 0.25, 0x8E9BAD);
+            textC("desk", dq[0] - 2, dq[0] + 2, dq[1] - 0.3, 0.38, DIM);
+            // players (the trackables) and Focus Points
             var tr = e.tracking;
             for (var t : tr.trackables.values()) {
                 if (!t.online) {
                     continue;
                 }
-                double x = cx - (t.x - tr.deskX) * sc, s = cs + (t.z - tr.deskZ) * sc;
-                if (x < 1.5 || x > 44.5 || s < b.s0 + 0.4 || s > b.s1 - 0.4) {
-                    continue;
+                double[] q = g.project(t.x - tr.deskX, t.y - tr.deskY, t.z - tr.deskZ, vp, fc);
+                if (q[0] > vp[0] + 0.4 && q[0] < vp[1] - 0.4 && q[1] > vp[2] + 0.4 && q[1] < vp[3] - 0.4) {
+                    rect(q[0] - 0.3, q[0] + 0.3, q[1] - 0.3, q[1] + 0.3, 0xF0A030);
+                    textC(t.name, q[0] - 4, q[0] + 4, q[1] - 0.35, 0.36, ORANGE);
                 }
-                rect(x - 0.35, x + 0.35, s - 0.35, s + 0.35, 0xF0A030);
-                textC(t.name, x - 4, x + 4, s + 0.45, 0.38, ORANGE);
             }
             for (var en : tr.points.entrySet()) {
                 double[] tg = tr.target(en.getValue());
                 if (tg == null) {
                     continue;
                 }
-                double x = cx - (tg[0] - tr.deskX) * sc, s = cs + (tg[2] - tr.deskZ) * sc;
-                if (x < 1.5 || x > 44.5 || s < b.s0 + 0.4 || s > b.s1 - 0.4) {
+                double[] q = g.project(tg[0] - tr.deskX, tg[1] - tr.deskY, tg[2] - tr.deskZ, vp, fc);
+                if (q[0] > vp[0] + 0.8 && q[0] < vp[1] - 0.8 && q[1] > vp[2] + 0.8 && q[1] < vp[3] - 0.8) {
+                    rect(q[0] - 0.6, q[0] + 0.6, q[1] - 0.05, q[1] + 0.05, 0x60D060);
+                    rect(q[0] - 0.05, q[0] + 0.05, q[1] - 0.6, q[1] + 0.6, 0x60D060);
+                    textC("FP" + en.getKey(), q[0] - 2, q[0] + 2, q[1] - 0.7, 0.36, 0x60D060);
+                }
+            }
+            java.util.List<Integer> placed = g.placed();
+            if (placed.isEmpty()) {
+                textC("No fixtures on this universe", vp[0], vp[1], (vp[2] + vp[3]) / 2, 0.7, DIM);
+                return;
+            }
+            java.util.Set<Integer> sel = new java.util.HashSet<>();
+            for (int i : e.selection) {
+                sel.add(i);
+            }
+            // far to near, so the near ones are over the far ones
+            placed.sort((x, y) -> {
+                float[] a = g.pos(x), c = g.pos(y);
+                return Double.compare(g.project(c[0], c[1], c[2], vp, fc)[2], g.project(a[0], a[1], a[2], vp, fc)[2]);
+            });
+            int beams = 0;
+            for (int ch : placed) {
+                float[] p = g.pos(ch);
+                double[] q = g.project(p[0], p[1], p[2], vp, fc);
+                if (q[0] < vp[0] + 0.5 || q[0] > vp[1] - 0.5 || q[1] < vp[2] + 0.5 || q[1] > vp[3] - 0.5) {
                     continue;
                 }
-                rect(x - 0.6, x + 0.6, s - 0.05, s + 0.05, 0x60D060);
-                rect(x - 0.05, x + 0.05, s - 0.6, s + 0.6, 0x60D060);
-                textC("FP" + en.getKey(), x - 2, x + 2, s - 1.2, 0.38, 0x60D060);
-            }
-            if (r.length == 0) {
-                textC("No fixtures on this universe", 0, 46, b.s1 - 6, 0.7, DIM);
+                float lv = e.output(ch) / 100F;
+                var ft = e.fixture(ch);
+                int c = ft.has(DeskEngine.RED)
+                        ? ((int) (e.paramLive(ch, DeskEngine.RED) * 2.55F * lv) << 16) | ((int) (e.paramLive(ch, DeskEngine.GREEN) * 2.55F * lv) << 8) | (int) (e.paramLive(ch, DeskEngine.BLUE) * 2.55F * lv)
+                        : ((int) (255 * lv) << 16) | ((int) (235 * lv) << 8) | (int) (190 * lv);
+                float pan = ft.has(DeskEngine.PAN) ? e.paramLive(ch, DeskEngine.PAN) : 50, tilt = ft.has(DeskEngine.TILT) ? e.paramLive(ch, DeskEngine.TILT) : 50;
+                if ((lv > 0 || sel.contains(ch)) && beams < 150) {
+                    beams++;
+                    beam3d(g, vp, fc, ch, g.beam(ch, pan, tilt), sel.contains(ch) && lv == 0 ? 0x5A5A40 : (c >> 1) & 0x7F7F7F);
+                }
+                if (e.staging && (ft.has(DeskEngine.PAN) || ft.has(DeskEngine.TILT))) {
+                    // staged pan and tilt, previewed in orange
+                    int sp = e.stagedParam(ch, DeskEngine.PAN), st = e.stagedParam(ch, DeskEngine.TILT);
+                    if (sp != DeskEngine.STG_NONE || st != DeskEngine.STG_NONE) {
+                        beam3d(g, vp, fc, ch, g.beam(ch, sp != DeskEngine.STG_NONE ? sp : pan, st != DeskEngine.STG_NONE ? st : tilt), 0xF08030);
+                    }
+                }
+                frame(q[0] - 0.45, q[0] + 0.45, q[1] - 0.45, q[1] + 0.45, sel.contains(ch) ? 0xF0D060 : 0x808080, c == 0 ? 0x1A1A1C : c);
+                if (placed.size() <= 120 || sel.contains(ch)) {
+                    textC(Integer.toString(ch + 1), q[0] - 1, q[0] + 1, q[1] - 0.5, 0.36, sel.contains(ch) ? 0xFFF0D060 : GREY);
+                }
             }
         });
+    }
+
+    /** A beam of channel ch drawn as dots from the fixture to the floor (or four blocks out when it points up). */
+    private static void beam3d(dev.tonyd365.stagedesk.desk.Gap5b g, double[] vp, double[] fc, int ch, double[] dir, int color) {
+        float[] p = g.pos(ch);
+        double[] hit = g.floorHit(ch, dir);
+        double[] end = hit != null ? hit : new double[] {p[0] + dir[0] * 4, p[1] + dir[1] * 4, p[2] + dir[2] * 4};
+        double[] a = g.project(p[0], p[1], p[2], vp, fc), z = g.project(end[0], end[1], end[2], vp, fc);
+        double len = Math.hypot(z[0] - a[0], z[1] - a[1]);
+        int n = (int) Math.min(30, Math.max(2, len / 0.5));
+        for (int i = 1; i <= n; i++) {
+            double x = a[0] + (z[0] - a[0]) * i / n, s = a[1] + (z[1] - a[1]) * i / n;
+            if (x > vp[0] + 0.2 && x < vp[1] - 0.2 && s > vp[2] + 0.2 && s < vp[3] - 0.2) {
+                rect(x - 0.06, x + 0.06, s - 0.06, s + 0.06, color);
+            }
+        }
+        if (hit != null && z[0] > vp[0] + 0.4 && z[0] < vp[1] - 0.4 && z[1] > vp[2] + 0.4 && z[1] < vp[3] - 0.4) {
+            rect(z[0] - 0.2, z[0] + 0.2, z[1] - 0.12, z[1] + 0.12, color);
+        }
     }
 
     static {
@@ -2780,6 +2840,23 @@ final class DisplayRenderer {
             r.add(new String[] {Integer.toString(n), e.labels.getOrDefault("MSHEET " + n, ""), Integer.toString(objs), n == e.msCur ? "open" : ""});
         }
         return r;
+    }
+
+    /** The Patch Augment3d sub-tab: the place (blocks from the desk) and the orientation (degrees) of every channel; * marks values set by hand. */
+    private static List<String[]> a3dRows(DeskEngine e) {
+        List<String[]> r = new ArrayList<>();
+        var g = e.g5b;
+        for (int ch = 0; ch < DeskEngine.CHANNELS; ch++) {
+            float[] p = g.pos(ch);
+            String mark = g.ov[ch] != null ? "*" : "";
+            r.add(p == null ? new String[] {Integer.toString(ch + 1), e.fixture(ch).name(), "-", "-", "-", "-", "-", "-"}
+                    : new String[] {Integer.toString(ch + 1), e.fixture(ch).name(), num(p[0]) + mark, num(p[1]) + mark, num(p[2]) + mark, num(p[3]), num(p[4]), num(p[5])});
+        }
+        return r;
+    }
+
+    private static String num(float f) {
+        return Math.abs(f - Math.round(f)) < 0.05 ? Integer.toString(Math.round(f)) : String.format("%.1f", f);
     }
 
     private static List<String[]> patchRows(DeskEngine e) {

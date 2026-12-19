@@ -892,6 +892,9 @@ public class DeskBlock extends BaseEntityBlock {
                         : "Magic Sheet edit off";
             }
             case "frame" -> e.displays.focusFrame((int) h.value(), h.index());
+            case "a3dsel" -> e.g5b.a3dSelect(h.index());
+            case "a3dfloor" -> e.g5b.aimFloor(h.index() / 10.0, h.value() / 10.0);
+            case "a3dcam" -> e.g5b.camera(h.index());
             case "msedit" -> e.msEdit(h.index());
             case "msobj" -> e.msTap(h.index());
             case "lmove" -> e.moveToCell("pix".equals(h.key()) ? e.pixCell : e.sheetCell, h.index());
