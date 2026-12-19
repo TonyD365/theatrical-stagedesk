@@ -327,6 +327,7 @@ public final class DeskEngine {
 
     /** An encoder category key: opens the category, or turns to its next page when it is open already. */
     public void encKey(int page) {
+        g5.encKeyPressed();
         encSub = page == encPage ? (encSub + 1) % encPageCount() : 0;
         encPage = page;
         if (page == 3 && selection.length > 0 && hasParam(selection[0], THRUST_A)) {
@@ -459,6 +460,8 @@ public final class DeskEngine {
         public int fdelay = -1, cdelay = -1, bdelay = -1;
         /** Discrete timing by channel: [ch * 4 + k] k 0 intensity, 1 focus, 2 color, 3 beam, in tenths (-1 the cue's). */
         public final int[] chTime = newMinus(CHANNELS * 4);
+        /** Discrete delay by channel in tenths (-1 the cue's), for the channel's intensity and parameters. */
+        public final int[] chDelay = newMinus(CHANNELS);
         /** Channel-level Assert ("a") and Mark ("M": the channel's parameters move in the dark before this cue). */
         public final boolean[] assertCh = new boolean[CHANNELS], markCh = new boolean[CHANNELS];
         /** {Scene}: the cue starts a scene (green bar in the PSD) with this name; {Execute} Macro n when the cue runs (-1). */
@@ -470,6 +473,8 @@ public final class DeskEngine {
         /** Effects the cue stops (effect numbers), or every cue effect ({@code stopAllFx}): effects track through cues. */
         public final List<Integer> stopFx = new ArrayList<>();
         public boolean stopAllFx;
+        /** Stop All ([chan] Stop Effect Stop Effect): playing the cue stops the effects running on these channels, whoever started them. */
+        public final boolean[] stopCh = new boolean[CHANNELS];
         public int execMacro = -1;
         /** More {Execute} triggers (Eos allows several per cue): {type, a, b} with type 0 macro (a), 1 cue (a list, b cue), 2 snapshot (a);
          * the first of each type is in execMacro / execCue / execSnap. {Go After Loop}: after the loops of a link / loop run out the
@@ -539,6 +544,7 @@ public final class DeskEngine {
             cdelay = o.cdelay;
             bdelay = o.bdelay;
             System.arraycopy(o.chTime, 0, chTime, 0, chTime.length);
+            System.arraycopy(o.chDelay, 0, chDelay, 0, CHANNELS);
             System.arraycopy(o.assertCh, 0, assertCh, 0, CHANNELS);
             System.arraycopy(o.markCh, 0, markCh, 0, CHANNELS);
             scene = o.scene;
@@ -549,6 +555,7 @@ public final class DeskEngine {
             stopFx.clear();
             stopFx.addAll(o.stopFx);
             stopAllFx = o.stopAllFx;
+            System.arraycopy(o.stopCh, 0, stopCh, 0, CHANNELS);
             execMacro = o.execMacro;
             execList = o.execList;
             execCue = o.execCue;
@@ -580,6 +587,9 @@ public final class DeskEngine {
             StringBuilder b = new StringBuilder();
             if (!fxRuns.isEmpty()) {
                 b.append(fxRuns.get(0)[0]).append(fxRuns.size() > 1 ? "+" : "");
+            }
+            if (Gap5.hasStops(this)) {
+                b.append(b.length() > 0 ? " " : "").append("STOP");
             }
             if (stopAllFx || !stopFx.isEmpty()) {
                 b.append(b.length() > 0 ? " " : "").append(stopAllFx ? "STOP" : "STOP " + stopFx.get(0) + (stopFx.size() > 1 ? "+" : ""));
@@ -890,7 +900,7 @@ public final class DeskEngine {
         return a == null || slot >= a.length ? -1 : a[slot];
     }
 
-    private void recallPalette(int kind, int n) {
+    void recallPalette(int kind, int n) {
         if (g3.manTime[2] <= 0 && g3.manTime[3] <= 0 && g3.manTime[4] <= 0 || blind) {
             recallPalette0(kind, n);
             return;
@@ -1036,6 +1046,7 @@ public final class DeskEngine {
     public final Gap3 g3 = new Gap3(this);
     /** Eos gap batch 4: staging in Blind, parameter hiding, Tab Configuration, filters, Exclude flags, import / export (see {@link Gap4}). */
     public final Gap4 g4 = new Gap4(this);
+    public final Gap5 g5 = new Gap5(this);
     private static final java.util.Set<String> FX_FIELDS = java.util.Set.of("CHAN", "STEPPAR", "STEPTIME", "INTIME", "DWELL", "DECAY", "ONSTATE",
         "OFFSTATE", "LEVELK", "INSBEFORE", "DEL");
     private static final java.util.Map<String, String> FX_TOOLS = java.util.Map.of("FORM", "FORM", "SCALE", "SCALE", "GAMMA", "GAMMA",
@@ -1088,6 +1099,10 @@ public final class DeskEngine {
                 f.param = Effects.P_COLOR;
             }
             message = "Effect " + fxEdit + " is " + Effects.TYPES[k];
+            return true;
+        }
+        if (h.equals("RANDMOD")) {
+            g5.setRandomModifier(fxEdit, t.size() > 1 ? (int) number(t, 1) : 0);
             return true;
         }
         if (h.equals("VARIABLE")) {
@@ -2056,7 +2071,7 @@ public final class DeskEngine {
     /** About Channel (Eos): the section the buttons chose (0 Current Value, 1 Background, 2 Moves, 3 Usage, 4 Patch, 5 Fixture Notes,
      * 6 Lamp Controls), the Link icon that ties it to the command line, and the size {A} (0 small, 1 medium, 2 large). */
     public int aboutSection, aboutSize = 1;
-    public boolean aboutLink;
+    public boolean aboutLink = true;
     public static final String[] ABOUT_SECTIONS = {"Current Value", "Background", "Moves", "Usage", "Patch", "Fixture Notes", "Lamp Controls"};
 
     /** Linked, About Channel follows the first channel selected. */
@@ -2120,6 +2135,7 @@ public final class DeskEngine {
             }
             case 4 -> {
                 r.add("Type: " + ft.name());
+                r.add(g5.unpatchedNear(ch));
                 r.add(patch[ch] > 0 ? "Address: " + addrStr(patch[ch]) + " to " + addrStr(patch[ch] + fixtureOwn(ch).slots().length - 1) : "Unpatched");
                 var parts = chParts.get(ch);
                 if (parts != null) {
@@ -2300,7 +2316,7 @@ public final class DeskEngine {
     public static final int LEVEL_KEY = 80;
 
     /** Remembers the selection being replaced, for [Select Last]. */
-    private void rememberSelection(int[] old) {
+    void rememberSelection(int[] old) {
         if (old.length == 0 || !selHistory.isEmpty() && Arrays.equals(selHistory.peekFirst(), old)) {
             return;
         }
@@ -2311,7 +2327,7 @@ public final class DeskEngine {
         selHistoryPos = -1;
     }
 
-    private boolean selectionTokensOnly(List<String> l) {
+    boolean selectionTokensOnly(List<String> l) {
         return !l.isEmpty() && l.stream().allMatch(this::isSelectionToken);
     }
 
@@ -2822,6 +2838,7 @@ public final class DeskEngine {
     /** Setup > everything back to its default (Browser > Clear > Reset System). */
     public void resetSetup() {
         g3.resetSetup();
+        g5.reset();
         cueTime = downTime = 30;
         focusTime = colorTime = beamTime = -1;
         markTime = 0;
@@ -2880,6 +2897,7 @@ public final class DeskEngine {
     public static String[][] setupItems() {
         List<String[]> all = new ArrayList<>(Arrays.asList(SETUP));
         all.addAll(Arrays.asList(Gap3.SETUP));
+        all.addAll(Arrays.asList(Gap5.SETUP));
         List<String> order = List.of("System", "User", "Device");
         all.sort(java.util.Comparator.comparingInt(x -> order.indexOf(x[1]))); // stable: the sections stay together
         return all.toArray(new String[0][]);
@@ -2930,7 +2948,10 @@ public final class DeskEngine {
             case "table" -> tableView ? "Yes" : "No";
             case "contrast" -> highContrast ? "Yes" : "No";
             case "group5" -> groupBy5 ? "Yes" : "No";
-            default -> g3.setupValue(key);
+            default -> {
+                String v3 = g3.setupValue(key);
+                yield v3.isEmpty() ? g5.setupValue(key) : v3;
+            }
         };
     }
 
@@ -2990,7 +3011,10 @@ public final class DeskEngine {
             case "table" -> tableView = !tableView;
             case "contrast" -> highContrast = !highContrast;
             case "group5" -> groupBy5 = !groupBy5;
-            default -> g3.setupTap(key);
+            default -> {
+                g3.setupTap(key);
+                g5.setupTap(key);
+            }
         }
         for (String[] s : setupItems()) {
             if (s[0].equals(key)) {
@@ -4233,6 +4257,11 @@ public final class DeskEngine {
             }
             case "lock" -> displays.locked[m] = !displays.locked[m];
             case "newtabs" -> displays.newTabsMon = displays.newTabsMon == m ? -1 : m;
+            case "favcia" -> {
+                List<Integer> ft = displays.tabs.get(Math.max(0, menuMon));
+                g5.setFavorite(menuTab < ft.size() ? ft.get(menuTab) : -1);
+                keepOpen = true;
+            }
             case "zoomin", "zoomout" -> {
                 if (tab == Displays.SHEET && g4.sheetLocked()) {
                     message = "The Magic Sheet is locked";
@@ -6317,8 +6346,8 @@ public final class DeskEngine {
     }
 
     /** The fader types (Fader Configuration): 0 follows the list's master type, then the explicit ones. */
-    public static final int FT_MASTER = 0, FT_INTENSITY = 1, FT_MANUAL = 2, FT_FXRATE = 3, FT_FXSIZE = 4, FT_RATE = 5, FT_LEVELS = 6;
-    public static final String[] FT_NAMES = {"Master", "Intensity Master", "Manual Master", "Effect Rate", "Effect Size", "Rate Master", "Levels Only"};
+    public static final int FT_MASTER = 0, FT_INTENSITY = 1, FT_MANUAL = 2, FT_FXRATE = 3, FT_FXSIZE = 4, FT_RATE = 5, FT_LEVELS = 6, FT_MASTERONLY = 7, FT_GLOBALFX = 8;
+    public static final String[] FT_NAMES = {"Master", "Intensity Master", "Manual Master", "Effect Rate", "Effect Size", "Rate Master", "Levels Only", "Master Only", "Global Effects"};
     /** Fader button functions (button A is the bump button, B the select button). */
     public static final String[] FB_NAMES = {"Go", "Stop Back", "Assert", "Freeze", "Off", "Release", "Solo", "Back", "Disabled"};
     public final int[] fType = new int[SUBS], fBtnA = new int[SUBS], fBtnB = newBtnB();
@@ -6472,6 +6501,7 @@ public final class DeskEngine {
     public void cycleFader(int s, int what) {
         if (what >= 0) {
             fType[s] = (fType[s] + 1) % FT_NAMES.length;
+            g5.typeSet(s);
             message = "Fader " + (s + 1) + ": " + FT_NAMES[fType[s]];
         } else if (what == -1) {
             fBtnA[s] = (fBtnA[s] + 1) % FB_NAMES.length;
@@ -6494,6 +6524,7 @@ public final class DeskEngine {
                 fx.rate(-(s + 1), subEff(s) * 2);
             }
         }
+        g5.tickGlobalFx();
         for (Playback p : others) {
             int t = pbType(p);
             fx.sizeOf(p.list, t == FT_FXSIZE ? subLevel[p.slot] * 2 : 100);
@@ -7017,6 +7048,18 @@ public final class DeskEngine {
         return false;
     }
 
+    public void setSubLabel(int s, String v) {
+        if (v == null || v.isEmpty()) {
+            labels.remove("SUB " + (s + 1));
+        } else {
+            labels.put("SUB " + (s + 1), v);
+        }
+    }
+
+    void goToCueKey(int key) {
+        fadeTo(key);
+    }
+
     public String subLabel(int s) {
         return labels.getOrDefault("SUB " + (s + 1), "");
     }
@@ -7324,6 +7367,9 @@ public final class DeskEngine {
     }
 
     public void encoder(int i, int delta) {
+        if (g5.encLocked) {
+            return; // locked: the encoders wait for an encoder page key
+        }
         if (staging && !inStage) {
             int d0 = delta;
             runStaged(() -> encoder(i, d0));
@@ -7848,6 +7894,7 @@ public final class DeskEngine {
             if (c.stopAllFx) {
                 fx.stop(-1, null, l);
             }
+            g5.playStops(c);
             for (int n : c.stopFx) {
                 fx.stop(n, null, l);
             }
@@ -9103,10 +9150,11 @@ public final class DeskEngine {
                 case "STAGE" -> "STAGECLR";
                 case "FORMAT" -> blind && format ? "SHEETINT" : "FORMAT"; // Eos: [Shift] & [Format] in the Blind Spreadsheet: intensity only
                 case "FLEXI" -> "FLEXIALL";
+                case "DISPLAYS" -> "LIMEXP"; // [Shift] & [Displays]: Magic Sheet Limited Expand Mode
                 default -> k;
             };
         }
-        if (g3.key(k) || g4.key(k) || gap2Key(k)) {
+        if (g3.key(k) || g4.key(k) || g5.key(k) || gap2Key(k)) {
             return;
         }
         if (tempLoad >= 0) {
@@ -9574,7 +9622,7 @@ public final class DeskEngine {
                 if (displays.cia) {
                     displays.cia = false; // [Displays] puts the browser away again
                 } else {
-                    displays.openAuto(0, Displays.BROWSER);
+                    displays.openAuto(0, g5.favCia);
                 }
             }
             case "BROWSERK" -> displays.openCia();
@@ -10554,6 +10602,9 @@ public final class DeskEngine {
                 }
             }
         }
+        if (lastDay >= 0 && d != lastDay) {
+            g5.dayTick(lastDay, d);
+        }
         lastDay = d;
     }
 
@@ -10581,7 +10632,31 @@ public final class DeskEngine {
         tokens.add(cueName(cue));
     }
 
-    private void execute() {
+    /** Runs a command line from inside another command: the line leaves no history entry and no undo step of its own, and an error
+     * it raises is thrown on. */
+    void nested(List<String> line) {
+        List<String> keepLast = lastLine;
+        List<List<String>> keepHist = new ArrayList<>(lineHist);
+        int hs = history.size(), us = undo.size();
+        tokens.clear();
+        tokens.addAll(line);
+        message = "";
+        execute();
+        while (history.size() > hs) {
+            history.remove(history.size() - 1);
+        }
+        while (undo.size() > us) {
+            undo.pop();
+        }
+        lastLine = keepLast;
+        lineHist.clear();
+        lineHist.addAll(keepHist);
+        if (message.startsWith("Error")) {
+            throw new IllegalArgumentException(message.substring(Math.min(7, message.length())));
+        }
+    }
+
+    void execute() {
         List<String> t = new ArrayList<>(tokens);
         String cmd = commandLine();
         tokens.clear();
@@ -10623,7 +10698,9 @@ public final class DeskEngine {
             int copy = Math.max(t.indexOf("COPY"), t.indexOf("MOVE"));
             int park = t.indexOf("PARK"), recall = t.indexOf("RECALL");
             int remdim = t.indexOf("REMDIM");
-            if (t.contains("FOCUSPT") && focusPointCommand(t)) {
+            if (g5.command(t)) {
+                // a Gap5 command: fans of references and times, universes, Copy To with the show, Stop All, faders, Rate, events
+            } else if (t.contains("FOCUSPT") && focusPointCommand(t)) {
                 // a Focus Point command
             } else if (listIndexCommand(t)) {
                 // Cue n / Partition [p], Cue n / Solo Mode, Record Partition p (Cue List Index)
@@ -11589,6 +11666,14 @@ public final class DeskEngine {
         return n;
     }
 
+    static int timeOf(List<String> t, int i) {
+        return time(t, i);
+    }
+
+    int levelOf(List<String> t) {
+        return level(t);
+    }
+
     private static int level(List<String> t) {
         if (t.size() == 1 && t.get(0).equals("FULL")) {
             return 100;
@@ -12198,7 +12283,7 @@ public final class DeskEngine {
         }
     }
 
-    private static boolean contains(int[] a, int v) {
+    static boolean contains(int[] a, int v) {
         for (int x : a) {
             if (x == v) {
                 return true;
@@ -12212,7 +12297,7 @@ public final class DeskEngine {
     }
 
     /** Copy To / Move To for channels, cues, groups, palettes and subs. */
-    private void copyMove(List<String> src, boolean move, List<String> dst) {
+    void copyMove(List<String> src, boolean move, List<String> dst) {
         String what = move ? "Moved " : "Copied ";
         // Copy To variants (Eos p.538): {DMX}, {From Absolute}, {Live} for channels; {Notes Only}, {Scene Only}, {Labels Only} for cues
         dst = new ArrayList<>(dst);
@@ -13150,7 +13235,7 @@ public final class DeskEngine {
         return typedOrder.clone();
     }
 
-    private void record(List<String> t) {
+    void record(List<String> t) {
         boolean only = !t.isEmpty() && t.get(0).equals("RECONLY");
         List<String> tt = only ? t.subList(1, t.size()) : t;
         if (tt.size() >= 2 && tt.get(0).equals("PATH") && isNumber(tt.get(1))) {
@@ -14125,6 +14210,7 @@ public final class DeskEngine {
                         progTime[ch * 4 + k] = -1;
                     }
                 }
+                g5.recordStops(c, ch);
                 if (progAssert[ch]) {
                     c.assertCh[ch] = true;
                     progAssert[ch] = false;
@@ -14855,6 +14941,7 @@ public final class DeskEngine {
         tag.putIntArray("recDef", new int[] {autoPlayback ? 1 : 0, recFxInPresets ? 1 : 0, breakNested ? 1 : 0, updateLastRef ? 1 : 0, intCueOnly ? 1 : 0});
         g3.save(tag);
         g4.save(tag);
+        g5.save(tag);
         tag.putInt("recFilter", recFilter);
         tag.putBoolean("emgEarliest", emergencyEarliest);
         tag.putInt("psdFormat", psdFormat);
@@ -15066,6 +15153,7 @@ public final class DeskEngine {
                 c.putString("note", q.note);
                 c.putBoolean("preheat", q.preheat);
                 putSparse(c, "chTime", q.chTime, -1);
+                putSparse(c, "chDelay", q.chDelay, -1);
                 c.putByteArray("assertCh", bits(q.assertCh));
                 c.putByteArray("markCh", bits(q.markCh));
                 if (q.autoMarkOff) {
@@ -15096,6 +15184,9 @@ public final class DeskEngine {
                 }
                 if (q.stopAllFx) {
                     c.putBoolean("stopAllFx", true);
+                }
+                if (Gap5.hasStops(q)) {
+                    c.putByteArray("stopCh", bits(q.stopCh));
                 }
                 c.putString("label", q.label);
                 c.putByteArray("part", q.part);
@@ -15462,6 +15553,7 @@ public final class DeskEngine {
         g3.load(tag);
         g3.loaded();
         g4.load(tag);
+        g5.load(tag);
         int[] st = tag.getIntArray("setupTimes");
         if (st.length == 4) {
             cueTime = st[0];
@@ -15765,6 +15857,7 @@ public final class DeskEngine {
                         cue.bdelay = ea2[2];
                         cue.execMacro = ea2[3];
                         getSparse(c, "chTime", cue.chTime, -1);
+                        getSparse(c, "chDelay", cue.chDelay, -1);
                         unbits(c.getByteArray("assertCh"), cue.assertCh);
                         unbits(c.getByteArray("markCh"), cue.markCh);
                         cue.autoMarkOff = c.getBoolean("amOff");
@@ -15781,6 +15874,7 @@ public final class DeskEngine {
                             cue.stopFx.add(sf);
                         }
                         cue.stopAllFx = c.getBoolean("stopAllFx");
+                        unbits(c.getByteArray("stopCh"), cue.stopCh);
                         if (c.contains("fxh")) {
                             cue.fxh.copyFrom(FxHold.fromTag(c.getCompound("fxh")));
                         }
@@ -16230,6 +16324,9 @@ public final class DeskEngine {
 
     /** Starts label entry for a cue, group or palette (the Label key at the end of the command). */
     private void startLabel(List<String> t) {
+        if (g5.startRename(t)) {
+            return;
+        }
         if (!t.isEmpty() && (t.get(0).equals("CHAN") || isNumber(t.get(0)))) {
             // [n] [Label]: a channel label (shown in Patch and About)
             int[] ch = parseSelection(new ArrayList<>(t));
