@@ -112,6 +112,14 @@ final class Extra {
         k("SNFAD", "Faders", "Faders: the fader page and what is loaded on the faders.", "Record Snapshot 1 Faders Enter");
         k("SNENC", "Encoders", "Encoders: the encoder page.", "Record Snapshot 1 Encoders Enter");
         k("SNDS", "Direct\nSelects", "Direct Selects: what the three Direct Selects banks show.", "Record Snapshot 1 Direct Selects Enter");
+        k("CELLK", "Cells", "Cells: makes the channels multicell fixtures of n cells (Cells 4). Cell k sits at the address after cell k - 1; 5.1 selects cell 1 of channel 5, 5.1 Thru 5.4 a range, 5. every cell, 5.0 the master. The master's intensity is over all cells; a cell's At is a percent of the master. Cells 0 takes the cells away.", "5 Cells 4 Enter");
+        k("POS3D", "Position", "Position: where the channel's fixture is in the Augment3d view, x / y / z in blocks from the desk (Minus for negative). The world's own place is used until a position is set; Position alone goes back to it.", "5 Position 2 / 6 / Minus 3 Enter");
+        k("ORIENT", "Orientation", "Orientation: yaw / pitch / roll of the fixture in degrees (yaw is the way it faces at Pan 0). Orientation alone goes back to the world's.", "5 Orientation 90 Enter");
+        k("PATCHSUB", "Augment3d", "Augment3d: switches the Patch display between the patch and the Augment3d sub-tab (position and orientation of every channel).", "Augment3d");
+        k("MSLINE", "Line", "Line: puts a line on the Magic Sheet (tap a cell). Obj Size makes it longer; wider than tall it runs across, else down.", "Line Enter");
+        k("MSBOX", "Box", "Box: puts an empty frame on the Magic Sheet (tap a cell) to group objects; Obj Size, Obj Color and Obj Shape change it.", "Box Enter");
+        k("MSARRAY", "Array", "Array: copies the picked-up Magic Sheet object: Array 4 puts 4 copies to the right, Array 4 / 3 a grid of 4 across and 3 down, one object size apart.", "Array 4 / 3 Enter");
+        k("MSALIGN", "Align", "Align: moves the picked-up object into the row (Align 1) or the column (Align 2) of the first object on the sheet.", "Align 1 Enter");
         k("TEXTK", "Text", "Text: one of ten free text fields of a channel in Patch (Text 1 - 10, for a rack, a circuit or an owner). Chan 5 Text 3 opens the keyboard; Text 3 Label clears it. Shown in the Patch list.", "5 Text 3 Enter"); 
         k("MSHEET", "Magic\nSheet", "Magic Sheet: Magic Sheet n Enter opens sheet n (it is made if new); Magic Sheet n Label names it; Delete Magic Sheet n removes it. Magic Sheet List (Tab 14) lists them.", "Magic Sheet 2 Enter");
         k("MSSIZE", "Obj\nSize", "Object Size: in the Magic Sheet editor, Size w / h gives the picked-up object w cells across and h down. Tap an object to pick it up first.", "Obj Size 2 / 1 Enter");

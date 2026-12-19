@@ -580,7 +580,7 @@ public final class DeskLayout {
         {"PROPORTION", "CURVE", "GMEXEMPT", "INVPAN", "INVTILT", "SWAPPT"},
         {"LDFLAGS", "UNPATCH", "PREHEAT", "PART", "LABEL", "OFFSET"},
         {"TYPE", "PATH", "CHCHECK", "FLASHSK", "DATA", "FORMAT"},
-        {"TEXTK"}};
+        {"TEXTK", "CELLK", "POS3D", "ORIENT", "PATCHSUB"}};
 
     /** The softkey pages in force (More SK steps through them). */
     public static String[][] pages(DeskEngine e) {

@@ -1047,6 +1047,8 @@ public final class DeskEngine {
     /** Eos gap batch 4: staging in Blind, parameter hiding, Tab Configuration, filters, Exclude flags, import / export (see {@link Gap4}). */
     public final Gap4 g4 = new Gap4(this);
     public final Gap5 g5 = new Gap5(this);
+    /** Eos gap batch 5b: multicell fixtures, Augment3d and Magic Sheet shapes (see {@link Gap5b}). */
+    public final Gap5b g5b = new Gap5b(this);
     private static final java.util.Set<String> FX_FIELDS = java.util.Set.of("CHAN", "STEPPAR", "STEPTIME", "INTIME", "DWELL", "DECAY", "ONSTATE",
         "OFFSTATE", "LEVELK", "INSBEFORE", "DEL");
     private static final java.util.Map<String, String> FX_TOOLS = java.util.Map.of("FORM", "FORM", "SCALE", "SCALE", "GAMMA", "GAMMA",
@@ -2136,7 +2138,10 @@ public final class DeskEngine {
             case 4 -> {
                 r.add("Type: " + ft.name());
                 r.add(g5.unpatchedNear(ch));
-                r.add(patch[ch] > 0 ? "Address: " + addrStr(patch[ch]) + " to " + addrStr(patch[ch] + fixtureOwn(ch).slots().length - 1) : "Unpatched");
+                r.add(patch[ch] > 0 ? "Address: " + addrStr(patch[ch]) + " to " + addrStr(patch[ch] + g5b.footprint(ch) - 1) : "Unpatched");
+                if (g5b.cells[ch] > 0) {
+                    r.add("Multicell: " + g5b.cells[ch] + " cells (" + (ch + 1) + ".1 - " + (ch + 1) + "." + g5b.cells[ch] + ")");
+                }
                 var parts = chParts.get(ch);
                 if (parts != null) {
                     parts.forEach((pn, v) -> r.add("Part " + pn + ": " + LIBRARY.get(v[0]).name() + (v[1] > 0 ? "  address " + addrStr(v[1]) : "  unpatched")));
@@ -2754,6 +2759,9 @@ public final class DeskEngine {
         }
         cpPicked = new float[] {(float) r * cpBright / 100F, (float) g * cpBright / 100F, (float) b * cpBright / 100F};
         int n = 0;
+        if (g5b.setColorCells((int) Math.round(r * cpBright / 100), (int) Math.round(g * cpBright / 100), (int) Math.round(b * cpBright / 100))) {
+            return;
+        }
         for (int ch : selection) {
             if (fixture(ch).has(RED)) {
                 progP[ch][RED] = (int) Math.round(r * cpBright / 100);
@@ -4561,6 +4569,7 @@ public final class DeskEngine {
         type[ch] = 0;
         labels.remove("CHAN " + (ch + 1));
         chParts.remove(ch);
+        g5b.resetChannel(ch);
         preheat[ch] = 0;
         proportion[ch] = 100;
         curve[ch] = 0;
@@ -6807,10 +6816,10 @@ public final class DeskEngine {
         if (patch[ch] < 1) {
             return new int[0];
         }
-        int a0 = patch[ch], a1 = a0 + fixtureOwn(ch).slots().length;
+        int a0 = patch[ch], a1 = a0 + g5b.footprint(ch);
         List<Integer> r = new ArrayList<>();
         for (int i = 0; i < CHANNELS; i++) {
-            if (i != ch && patch[i] >= 1 && patch[i] < a1 && patch[i] + fixtureOwn(i).slots().length > a0) {
+            if (i != ch && patch[i] >= 1 && patch[i] < a1 && patch[i] + g5b.footprint(i) > a0) {
                 r.add(i);
             }
         }
@@ -6850,7 +6859,7 @@ public final class DeskEngine {
             if (addr < 1 || a > UNIVERSES * 512) {
                 continue;
             }
-            float inten = Math.min(100F, output(ch) * proportion[ch] / 100F);
+            float inten = Math.min(100F, output(ch) * proportion[ch] / 100F * (g5b.curCell > 0 ? g5b.cellInt(ch, g5b.curCell) / 100F : 1));
             float lvl = blackout && !gmExempt[ch] ? 0 : curveOut(curve[ch], inten) * (gmExempt[ch] || subGmExempt(ch) || g4.listExcl(ch, Gap4.L_XGM) ? 100 : grandMaster) / 100F;
             if (!ft.has(STROBE) && !strobeOpen(ch)) {
                 lvl = 0; // no shutter channel on the fixture: the strobe chops its intensity
@@ -6869,7 +6878,7 @@ public final class DeskEngine {
                 pct = lvl;
             } else if (!ft.has(INT) && category(q0) == 1) {
                 // no dimmer channel: the colour is scaled by the channel's intensity (virtual intensity)
-                pct = paramLive(ch, q0) * lvl / 100F;
+                pct = (g5b.curCell > 0 ? g5b.cellParam(ch, g5b.curCell, q0) : paramLive(ch, q0)) * lvl / 100F;
             } else if (q0 == FOCUS && !ft.has(IRIS)) {
                 // no iris channel: closing the iris narrows the beam
                 pct = paramLive(ch, FOCUS) * (0.15F + 0.85F * paramLive(ch, IRIS) / 100F);
@@ -6878,7 +6887,7 @@ public final class DeskEngine {
                 if (swapPT[ch] && (src == PAN || src == TILT)) {
                     src = src == PAN ? TILT : PAN; // Swap P/T: the pan slot carries tilt and the other way round
                 }
-                float pv = paramLive(ch, src);
+                float pv = g5b.curCell > 0 ? g5b.cellParam(ch, g5b.curCell, src) : paramLive(ch, src);
                 if (q0 == PAN && invertPan[ch] || q0 == TILT && invertTilt[ch]) {
                     pv = 100 - pv;
                 }
@@ -6929,6 +6938,16 @@ public final class DeskEngine {
     public byte[] dmxAll() {
         byte[] out = new byte[UNIVERSES * 512];
         for (int ch = 0; ch < CHANNELS; ch++) {
+            if (g5b.cells[ch] > 0) {
+                // multicell: every cell has the type's slots at its own address, the master's intensity over all of them
+                int len = fixtureOwn(ch).slots().length;
+                for (int k = 1; k <= g5b.cells[ch]; k++) {
+                    g5b.curCell = k;
+                    writeSlots(out, ch, fixtureOwn(ch), patch[ch] < 1 ? 0 : patch[ch] + (k - 1) * len);
+                }
+                g5b.curCell = 0;
+                continue;
+            }
             writeSlots(out, ch, fixtureOwn(ch), patch[ch]);
         }
         chParts.forEach((ch, ps) -> ps.values().forEach(v -> writeSlots(out, ch, LIBRARY.get(v[0]), v[1])));
@@ -6958,6 +6977,7 @@ public final class DeskEngine {
 
     /** Clears manual parameter values (all channels, or those in {@code chans}). */
     void releaseParams(int[] chans) {
+        g5b.releaseCells(chans);
         for (int ch = 0; ch < CHANNELS; ch++) {
             if ((chans == null || contains(chans, ch)) && !captured[ch]) {
                 for (int q = 0; q < NP; q++) {
@@ -7077,6 +7097,9 @@ public final class DeskEngine {
                 }
             }
             message = "Blind: " + blindTitle() + " " + (q == INT ? "Intensity" : PARAMS[q]) + " " + v + "%";
+            return;
+        }
+        if (g5b.setParamCells(q, v)) {
             return;
         }
         for (int ch : selection) {
@@ -9154,7 +9177,7 @@ public final class DeskEngine {
                 default -> k;
             };
         }
-        if (g3.key(k) || g4.key(k) || g5.key(k) || gap2Key(k)) {
+        if (g3.key(k) || g4.key(k) || g5.key(k) || g5b.key(k) || gap2Key(k)) {
             return;
         }
         if (tempLoad >= 0) {
@@ -10698,7 +10721,7 @@ public final class DeskEngine {
             int copy = Math.max(t.indexOf("COPY"), t.indexOf("MOVE"));
             int park = t.indexOf("PARK"), recall = t.indexOf("RECALL");
             int remdim = t.indexOf("REMDIM");
-            if (g5.command(t)) {
+            if (g5.command(t) || g5b.command(t)) {
                 // a Gap5 command: fans of references and times, universes, Copy To with the show, Stop All, faders, Rate, events
             } else if (t.contains("FOCUSPT") && focusPointCommand(t)) {
                 // a Focus Point command
@@ -14942,6 +14965,7 @@ public final class DeskEngine {
         g3.save(tag);
         g4.save(tag);
         g5.save(tag);
+        g5b.save(tag);
         tag.putInt("recFilter", recFilter);
         tag.putBoolean("emgEarliest", emergencyEarliest);
         tag.putInt("psdFormat", psdFormat);
@@ -15554,6 +15578,7 @@ public final class DeskEngine {
         g3.loaded();
         g4.load(tag);
         g5.load(tag);
+        g5b.load(tag);
         int[] st = tag.getIntArray("setupTimes");
         if (st.length == 4) {
             cueTime = st[0];

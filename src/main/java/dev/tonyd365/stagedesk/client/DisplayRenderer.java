@@ -2705,7 +2705,7 @@ final class DisplayRenderer {
         List<String[]> r = new ArrayList<>();
         byte[] all = e.dmxAll();
         for (int ch = 0; ch < DeskEngine.CHANNELS; ch++) {
-            int len = e.fixtureOwn(ch).slots().length;
+            int len = e.g5b.footprint(ch);
             String addr = e.patch[ch] == 0 ? "-" : (e.addrView == 1 ? Integer.toString(e.patch[ch])
                     : e.addrView == 2 ? Integer.toString(DeskEngine.addrOf(e.patch[ch])) : DeskEngine.addrStr(e.patch[ch]))
                     + (len > 1 ? "-" + DeskEngine.addrOf(e.patch[ch] + len - 1) : "");
