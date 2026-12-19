@@ -1471,6 +1471,14 @@ final class DisplayRenderer {
                         beam3d(g, vp, fc, ch, g.beam(ch, sp != DeskEngine.STG_NONE ? sp : pan, st != DeskEngine.STG_NONE ? st : tilt), 0xF08030);
                     }
                 }
+                if (p.length > 5 && (p[4] != 0 || p[5] != 0)) {
+                    // a leaning fixture: its up axis drawn as a short tick
+                    double[] u = dev.tonyd365.stagedesk.desk.Gap5b.bodyUp(p);
+                    double[] t = g.project(p[0] + u[0] * 0.8, p[1] + u[1] * 0.8, p[2] + u[2] * 0.8, vp, fc);
+                    for (int i = 1; i <= 3; i++) {
+                        rect(q[0] + (t[0] - q[0]) * i / 3 - 0.07, q[0] + (t[0] - q[0]) * i / 3 + 0.07, q[1] + (t[1] - q[1]) * i / 3 - 0.07, q[1] + (t[1] - q[1]) * i / 3 + 0.07, 0x60A0E0);
+                    }
+                }
                 frame(q[0] - 0.45, q[0] + 0.45, q[1] - 0.45, q[1] + 0.45, sel.contains(ch) ? 0xF0D060 : 0x808080, c == 0 ? 0x1A1A1C : c);
                 if (placed.size() <= 120 || sel.contains(ch)) {
                     textC(Integer.toString(ch + 1), q[0] - 1, q[0] + 1, q[1] - 0.5, 0.36, sel.contains(ch) ? 0xFFF0D060 : GREY);

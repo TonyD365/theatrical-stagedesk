@@ -255,6 +255,16 @@ final class EngineTests15 {
         double[] dir = g.beam(0, e.paramOut(0, DeskEngine.PAN), e.paramOut(0, DeskEngine.TILT));
         double[] fh = g.floorHit(0, dir);
         expect("A5m the beam reaches the floor at the place " + (fh == null ? "null" : fh[0] + " " + fh[2]), fh != null && Math.abs(fh[0] - 5) < 0.6 && Math.abs(fh[2] - 2) < 0.6);
+        // a leaning fixture (pitch and roll) still reaches the place it was aimed at
+        g.ov[0] = new float[] {3, 6, -2, 30, 25, -15};
+        e.selection = new int[] {0};
+        g.aimFloor(4, 1);
+        double[] dir2 = g.beam(0, e.paramOut(0, DeskEngine.PAN), e.paramOut(0, DeskEngine.TILT));
+        double[] fh2 = g.floorHit(0, dir2);
+        expect("A5u pitch and roll are part of the aim " + (fh2 == null ? "null" : fh2[0] + " " + fh2[2]), fh2 != null && Math.abs(fh2[0] - 4) < 0.7 && Math.abs(fh2[2] - 1) < 0.7);
+        double[] up = dev.tonyd365.stagedesk.desk.Gap5b.bodyUp(g.pos(0));
+        expect("A5v a leaning fixture's up axis leans " + up[1], up[1] < 0.99 && up[1] > 0.5);
+        g.ov[0] = null;
         // staged data is only previewed
         e.progP[1][DeskEngine.PAN] = -1;
         e.selection = new int[] {1};

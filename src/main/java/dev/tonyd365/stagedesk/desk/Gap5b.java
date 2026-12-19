@@ -610,6 +610,51 @@ public final class Gap5b {
     }
 
     /** Where a fixture's beam goes: the unit vector from its pan and tilt (percent; null = as now) and the yaw it faces. */
+    /** Fixture frame to world: yaw about up, then pitch (positive nose down), then roll about the beam axis. */
+    private static double[] rot(float[] p, double x, double y, double z, boolean inverse) {
+        double ya = Math.toRadians(p == null ? 0 : p[3]), pi = Math.toRadians(p == null || p.length < 5 ? 0 : p[4]), ro = Math.toRadians(p == null || p.length < 6 ? 0 : p[5]);
+        double t;
+        if (!inverse) {
+            t = x * Math.cos(ro) - y * Math.sin(ro);
+            y = x * Math.sin(ro) + y * Math.cos(ro);
+            x = t;
+            t = y * Math.cos(pi) - z * Math.sin(pi);
+            z = y * Math.sin(pi) + z * Math.cos(pi);
+            y = t;
+            t = x * Math.cos(ya) - z * Math.sin(ya);
+            z = x * Math.sin(ya) + z * Math.cos(ya);
+            x = t;
+        } else {
+            t = x * Math.cos(ya) + z * Math.sin(ya);
+            z = -x * Math.sin(ya) + z * Math.cos(ya);
+            x = t;
+            t = y * Math.cos(pi) + z * Math.sin(pi);
+            z = -y * Math.sin(pi) + z * Math.cos(pi);
+            y = t;
+            t = x * Math.cos(ro) + y * Math.sin(ro);
+            y = -x * Math.sin(ro) + y * Math.cos(ro);
+            x = t;
+        }
+        return new double[] {x, y, z};
+    }
+
+    /** The fixture's own up axis in the world (it leans with pitch and roll). */
+    public static double[] bodyUp(float[] p) {
+        return rot(p, 0, 1, 0, false);
+    }
+
+    /** The world direction of the beam at pan / tilt degrees for a fixture placed with yaw, pitch and roll. */
+    public static double[] worldDir(float[] p, double panDeg, double tiltDeg) {
+        double w = Math.toRadians(panDeg), tl = Math.toRadians(tiltDeg);
+        return rot(p, -Math.sin(w) * Math.cos(tl), -Math.sin(tl), Math.cos(w) * Math.cos(tl), false);
+    }
+
+    /** Pan and tilt (degrees) that point a fixture placed with p along the world vector d. */
+    public static double[] localAngles(float[] p, double dx, double dy, double dz) {
+        double[] l = rot(p, dx, dy, dz, true);
+        return new double[] {Math.toDegrees(Math.atan2(-l[0], l[2])), Math.toDegrees(Math.atan2(-l[1], Math.sqrt(l[0] * l[0] + l[2] * l[2])))};
+    }
+
     public double[] beam(int ch, float pan, float tilt) {
         float[] p = pos(ch);
         double yaw = p == null ? 0 : p[3];
@@ -625,8 +670,7 @@ public final class Gap5b {
         } else {
             td = 90;
         }
-        double w = Math.toRadians(yaw + pd), tl = Math.toRadians(td);
-        return new double[] {-Math.sin(w) * Math.cos(tl), -Math.sin(tl), Math.cos(w) * Math.cos(tl)};
+        return worldDir(p, pd, td);
     }
 
     /** Where the beam of channel ch meets the floor (blocks from the desk), or null when it points up. */
@@ -691,7 +735,7 @@ public final class Gap5b {
                 if (p == null || !ft.has(DeskEngine.PAN) || !ft.has(DeskEngine.TILT)) {
                     continue;
                 }
-                double[] a = Tracking.angles(new double[] {p[0], p[1], p[2], p[3]}, new double[] {x, FLOOR, z});
+                double[] a = localAngles(p, x - p[0], FLOOR - p[1], z - p[2]);
                 double[] pr = e.unitRange(ch, DeskEngine.PAN), tr = e.unitRange(ch, DeskEngine.TILT);
                 double pd = a[0];
                 if (pd < pr[0]) {
