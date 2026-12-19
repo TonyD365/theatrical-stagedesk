@@ -1039,7 +1039,7 @@ public final class SelfTest {
     private static void faceMonitor(net.minecraft.server.MinecraftServer server) {
         ServerPlayer pl = server.getPlayerList().getPlayers().get(0);
         pl.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
-        double s = (DeskLayout.GLASS_S0 + DeskLayout.GLASS_S1) / 2, dist = 20.5;
+        double s = (DeskLayout.GLASS_S0 + DeskLayout.GLASS_S1) / 2, dist = 28.1; // the whole (taller) monitor in frame
         double u = (DeskLayout.S1_U0 + DeskLayout.S1_U1) / 2;
         double d = DeskLayout.SCR_D0 + DeskLayout.SCR_DD * s - DeskLayout.SCR_DH * dist;
         double h = DeskLayout.SCR_H0 + DeskLayout.SCR_DH * s + DeskLayout.SCR_DD * dist;
@@ -1050,7 +1050,7 @@ public final class SelfTest {
     private static void faceMonitor2(net.minecraft.server.MinecraftServer server) {
         ServerPlayer pl = server.getPlayerList().getPlayers().get(0);
         pl.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
-        double s = (DeskLayout.GLASS_S0 + DeskLayout.GLASS_S1) / 2, dist = 20.5;
+        double s = (DeskLayout.GLASS_S0 + DeskLayout.GLASS_S1) / 2, dist = 28.1; // the whole (taller) monitor in frame
         double u = (DeskLayout.S2_U0 + DeskLayout.S2_U1) / 2;
         double d = DeskLayout.SCR_D0 + DeskLayout.SCR_DD * s - DeskLayout.SCR_DH * dist;
         double h = DeskLayout.SCR_H0 + DeskLayout.SCR_DH * s + DeskLayout.SCR_DD * dist;
@@ -1805,9 +1805,9 @@ public final class SelfTest {
         keys(d, "DEL SUB 5 ENTER ENTER");
         keys(d, "SNEAK 0 ENTER");
         // milestone 12: the look of the reference: softkeys under monitor 2's command line, encoders in ML Controls
-        DeskLayout.Hit skh = DeskLayout.screen(DeskLayout.S2_U0 + 46.0 / 6 * 5.5, 1.4 + DeskLayout.FB_H, e);
+        DeskLayout.Hit skh = DeskLayout.screen(DeskLayout.S2_U0 + 46.0 / 6 * 5.5, (DeskLayout.SOFT_S0 + DeskLayout.SOFT_S1) / 2 + DeskLayout.FB_H, e);
         expect("Monitor 2 bottom row: six softkeys across the full width, no More SK cell", skh != null && skh.kind().equals("soft") && skh.index() == 5);
-        DeskLayout.Hit skh1 = DeskLayout.screen(DeskLayout.S2_U0 + 46.0 / 7 * 0.5, 1.4 + DeskLayout.FB_H, e);
+        DeskLayout.Hit skh1 = DeskLayout.screen(DeskLayout.S2_U0 + 46.0 / 7 * 0.5, (DeskLayout.SOFT_S0 + DeskLayout.SOFT_S1) / 2 + DeskLayout.FB_H, e);
         expect("Monitor 2 bottom row: S1 softkey", skh1 != null && skh1.kind().equals("soft"));
         e.displays.open(1, dev.tonyd365.stagedesk.desk.Displays.MLCTRL);
         var shutterKey = DeskLayout.mlCells(e, 1).stream().filter(c -> c.kind().equals("rail") && c.page() == 3).findFirst().orElseThrow();

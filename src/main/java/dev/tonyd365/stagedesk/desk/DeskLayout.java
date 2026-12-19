@@ -332,11 +332,14 @@ public final class DeskLayout {
 
     // ---- monitors, on stands behind the desk ----
     /** Bottom edge of the glass, and the direction up the glass (unit vector in depth, h). */
-    public static final double SCR_D0 = 36, SCR_H0 = 4.5, SCR_DD = 0.139, SCR_DH = 0.990, SCR_LEN = 27.4;
+    /** How much taller the monitors are than the first Eos-look build (26 -> 35 units of glass): the glass grows downward in s
+     * (everything under the content moves down by this much) and the glass origin moves up the same, so the bottom edge stays put. */
+    public static final double TALL = 9.0;
+    public static final double SCR_DD = 0.139, SCR_DH = 0.990, SCR_D0 = 36 + TALL * SCR_DD, SCR_H0 = 4.5 + TALL * SCR_DH, SCR_LEN = 27.4;
     public static final double TILT_DEG = Math.toDegrees(Math.atan2(SCR_DD, SCR_DH));
-    public static final double S1_U0 = 1.2, S1_U1 = 47.2, S2_U0 = 48.8, S2_U1 = 94.8, GLASS_S0 = 0.8, GLASS_S1 = 26.6;
+    public static final double S1_U0 = 1.2, S1_U1 = 47.2, S2_U0 = 48.8, S2_U1 = 94.8, GLASS_S0 = 0.8 - TALL, GLASS_S1 = 26.6;
     // monitor regions, in s (up the glass)
-    public static final double TOP_S0 = 25.81, CONTENT_S0 = 2.45, CONTENT_S1 = 25.75, TAB_S0 = 1.5, TAB_S1 = 2.37, CMD_S0 = 0.8, CMD_S1 = 1.45; // Eos: 24 px tab bar, 18 px command line
+    public static final double TOP_S0 = 25.81, CONTENT_S0 = 2.45 - TALL, CONTENT_S1 = 25.75, TAB_S0 = 1.5 - TALL, TAB_S1 = 2.37 - TALL, CMD_S0 = 0.8 - TALL, CMD_S1 = 1.45 - TALL; // Eos: 24 px tab bar, 18 px command line
     public static final double TAB_X0 = 0.9, TAB_W = 8, PLUS_W = 1.6;
 
     /** Width of one tab when {@code n} tabs share the bar: shrinks so every tab and the "+" stay on the monitor. */
@@ -369,7 +372,7 @@ public final class DeskLayout {
     public static final int LAYOUT_CELLS = DeskEngine.CHANNELS, LAYOUT_ROWS = 8;
     /** The Magic Sheet has room past the channels for its objects (8 more rows). */
     public static final int SHEET_CELLS = LAYOUT_CELLS + 15 * 8;
-    public static final double GRID_X0 = 0.6, GRID_X1 = 45.4, GRID_TOP = 25.05, STRIP_S0 = 2.6, STRIP_S1 = 5.45;
+    public static final double GRID_X0 = 0.6, GRID_X1 = 45.4, GRID_TOP = 25.05, STRIP_S0 = 2.6 - TALL, STRIP_S1 = 5.45 - TALL + 3.0; // the Home list takes 3 of the taller monitor
     // PSD cue rows and the softkey row
     public static final int CUE_ROWS = 24;
     /** Monitor 2 has the softkey row under its command line; its bottom bars sit this much higher. */
@@ -534,10 +537,10 @@ public final class DeskLayout {
     public static final double FB_H = 3.0;
     /** The CIA band of monitor 2 (Eos Central Information Area): parameter display and encoders, between the softkeys and
      * the command line. */
-    public static final double CIA_H = 6.85, CIA_S0 = 2.1 + 3.0 + 0.05, CIA_S1 = CIA_S0 + CIA_H, CIA_CAT_H = 1.15, CIA_ENC_X0 = 25.5;
+    public static final double CIA_H = 6.85, CIA_S0 = 2.1 - TALL + 3.0 + 0.05, CIA_S1 = CIA_S0 + CIA_H, CIA_CAT_H = 1.15, CIA_ENC_X0 = 25.5;
 
     /** Monitor 1, under the tab bar as on Eos: the triangle row, the command line and the softkey row (Eos sizes, MEASURE-home.md). */
-    public static final double M1_SK_S0 = 0.85, M1_SK_S1 = 1.88, M1_CMD_S0 = 1.98, M1_CMD_S1 = 2.58, M1_ROW_S0 = 2.69, M1_ROW_S1 = 3.41,
+    public static final double M1_SK_S0 = 0.85 - TALL, M1_SK_S1 = 1.88 - TALL, M1_CMD_S0 = 1.98 - TALL, M1_CMD_S1 = 2.58 - TALL, M1_ROW_S0 = 2.69 - TALL, M1_ROW_S1 = 3.41 - TALL,
             M1_SK_W = 1.755, M1_SK_PITCH = 1.827;
 
     /** Monitor 2's Browser view, as the lower half of Eos's screen (MEASURE-monitor2.md, 1.5 L per measured px, k = 0.02404):
@@ -550,7 +553,7 @@ public final class DeskLayout {
         {"All Speed", "", "", "", "", "", ""}, {"AllNPs", "", "", "", "", "", ""}, {"", "Intens", "", "", "Beam", "-", "-"}};
 
     public static double off(int m) {
-        return m == 1 ? SK_H + FB_H + CIA_H : 3.45 - TAB_S0;
+        return m == 1 ? SK_H + FB_H + CIA_H : 3.45 - TALL - TAB_S0;
     }
 
     /** Rows of a list display that fit above the tab bar of monitor {@code m}. */
@@ -571,7 +574,7 @@ public final class DeskLayout {
     public static final double ENC_S0 = 11.0, ENC_S1 = 19.0, ENC_PAGE_W = 4.6, ENC_X0 = 19.6, ENC_W = 6.5;
     // Patch display: the Type column (tap to change the type)
     public static final double TYPE_X0 = 10, TYPE_X1 = 22;
-    public static final double CUE_TOP = 24.3, CUE_ROW_H = 0.84, SOFT_S0 = 0.8, SOFT_S1 = 2.1;
+    public static final double CUE_TOP = 24.3, CUE_ROW_H = 1.0, SOFT_S0 = 0.8 - TALL, SOFT_S1 = 2.1 - TALL;
     /** Softkey pages (More SK steps through them). */
     public static final String[][] SOFT_PAGES = {
         {"PATCH", "HILITE", "HOME", "SELMAN", "SELACT", "QUERY"},
@@ -751,7 +754,7 @@ public final class DeskLayout {
     public static final double[] FADER_COLS = {0.8, 6.3, 10.3, 17, 21, 26.5, 35, 40.5};
     // list displays
     public static final int LIST_ROWS = 28;
-    public static final double LIST_HEAD = 24.75, LIST_TOP = 24.15, LIST_ROW_H = 0.8; // Eos: 20 px rows
+    public static final double LIST_HEAD = 24.75, LIST_TOP = 24.15, LIST_ROW_H = 0.95; // Eos: 20 px rows
     // Faders display: two banks of twenty strips
     public static final double FD_TOP0 = 15.2, FD_TOP1 = 5.2, FD_H = 7.6;
 
@@ -792,7 +795,7 @@ public final class DeskLayout {
     /** What a click hits. kind: fader, select, bump, master, rate, wheel, key, grid, cue, soft, none. */
     /** First grid row shown on the Live table of display {@code m}, clamped to the channels Flexi shows. */
     /** Live summary as on Eos: 20 tiles a row in groups of 5, a row of intensity-only channels short, one with F/C/B rows tall. */
-    public static final double GRID_GAP = 0.7, GRID_BOTTOM = 5.6, TILE_SHORT = 1.90, TILE_TALL = 3.0, ROW_GAP = 0.096, COL_GAP = 0.072;
+    public static final double GRID_GAP = 0.7, GRID_BOTTOM = 5.6 - TALL + 3.0, TILE_SHORT = 1.90, TILE_TALL = 3.0, ROW_GAP = 0.096, COL_GAP = 0.072;
 
     public static double tileW() {
         return (GRID_X1 - GRID_X0 - 3 * GRID_GAP) / GRID_COLS;

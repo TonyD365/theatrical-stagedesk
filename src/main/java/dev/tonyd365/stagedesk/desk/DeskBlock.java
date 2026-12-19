@@ -43,7 +43,7 @@ import org.jetbrains.annotations.Nullable;
 public class DeskBlock extends BaseEntityBlock {
 
     /** Rows 0-1: the desk; row 2: the monitors' stands behind it; row 3: the monitors' upper half, above row 2. */
-    public static final int COLS = DeskLayout.COLS, ROWS = 4;
+    public static final int COLS = DeskLayout.COLS, ROWS = 5; // desk (2), stands, and two rows of monitor above them (the taller monitors)
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final IntegerProperty COL = IntegerProperty.create("col", 0, SdxLayout.COLS - 1);
     public static final IntegerProperty ROW = IntegerProperty.create("row", 0, SdxLayout.ROWS - 1);

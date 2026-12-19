@@ -502,7 +502,7 @@ public final class Tabs {
             root.add(Box.at(0.3, 45.7, lh - 0.6, lh - 0.56).style(0x3A3642, -1));
         }
         // Eos's Patch rows are 30 px (0.72), the other tables 33 px
-        double rh = tab == Displays.PATCH ? 0.72 : LIST_ROW_H;
+        double rh = tab == Displays.PATCH ? 0.86 : LIST_ROW_H;
         int vis = tab == Displays.PATCH ? Math.min(60, (int) Math.floor((DeskLayout.listRows(m) * LIST_ROW_H - dy) / rh)) : DeskLayout.listRows(m), off = e.displays.scroll[m];
         Box list = Box.list(rh, 0, vis, 0);
         list.x0 = 0;

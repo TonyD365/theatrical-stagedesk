@@ -229,7 +229,7 @@ public class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> {
         // the two displays, tilted back toward the operator
         p.tilt(SCR_D0, SCR_H0, TILT_DEG);
         for (double[] s : new double[][] {{S1_U0, S1_U1}, {S2_U0, S2_U1}}) {
-            p.box(s[0] - 0.6, s[1] + 0.6, 0, 1.0, 0, SCR_LEN, 0x111214, light);
+            p.box(s[0] - 0.6, s[1] + 0.6, 0, 1.0, GLASS_S0 - 0.8, SCR_LEN, 0x111214, light);
             p.box(s[0], s[1], -0.05, 0, GLASS_S0, GLASS_S1, GLASS, FB);
         }
         // what is on the monitors is only drawn near the desk, and its text only closer still
