@@ -114,7 +114,7 @@ public final class SelfTest {
             double dd = DeskLayout.SCR_D0 + DeskLayout.SCR_DD * gsv, hh = DeskLayout.SCR_H0 + DeskLayout.SCR_DH * gsv;
             // stand where the server put the player (its teleport may not have reached the client yet), then aim
             mc.player.setPos(mc.getSingleplayerServer().getPlayerList().getPlayers().get(0).position());
-            mc.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, new net.minecraft.world.phys.Vec3(1 - (gu + DeskLayout.WING) / 16, y + hh / 16, dd / 16));
+            mc.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, new net.minecraft.world.phys.Vec3(1 - gu / 16, y + hh / 16, dd / 16));
             log("client click sent: {}", DeskHud.use());
         } else if (stage == 2 && tick >= 101 && tick <= 108) {
             // a held button: each tick the crosshair is on another point of the chart and a sample is sent
@@ -124,7 +124,7 @@ public final class SelfTest {
             double gu = DeskLayout.gx(0, ch0[0] + px / dev.tonyd365.stagedesk.desk.ColorPicker.XMAX * (ch0[1] - ch0[0]));
             double gsv = ch0[2] + py / dev.tonyd365.stagedesk.desk.ColorPicker.YMAX * (ch0[3] - ch0[2]);
             double dd = DeskLayout.SCR_D0 + DeskLayout.SCR_DD * gsv, hh = DeskLayout.SCR_H0 + DeskLayout.SCR_DH * gsv;
-            mc.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, new net.minecraft.world.phys.Vec3(1 - (gu + DeskLayout.WING) / 16, y + hh / 16, dd / 16));
+            mc.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, new net.minecraft.world.phys.Vec3(1 - gu / 16, y + hh / 16, dd / 16));
             boolean sent = DeskHud.holdSample(true);
             if (tick == 101) {
                 heldSent = 0;
@@ -413,7 +413,8 @@ public final class SelfTest {
     private static final Object[][] DECK_SHOTS = {
         {"deck-faders-left", -1.2, 1.5, -0.6, 0F, 50F}, {"deck-faders-right", -2.9, 1.5, -0.6, 0F, 50F},
         {"deck-playback", -3.45, 1.3, -0.4, 0F, 55F}, {"deck-keypad", -4.6, 1.5, -0.6, 0F, 55F},
-        {"deck-wheel", -5.65, 1.3, -0.4, 0F, 55F}, {"deck-whole", -3.0, 3.6, -3.4, 0F, 40F}};
+        {"deck-wheel", -5.65, 1.3, -0.4, 0F, 55F}, {"deck-whole", -3.0, 3.6, -3.4, 0F, 40F},
+        {"sdx-whole", 26.0, 4.2, -4.6, 0F, 40F}};
 
     /** {@code -Pdocshots=true}: after the self-test, one screenshot per deck area and per display (doc-*.png). */
     private static void docShots(Minecraft mc, net.minecraft.server.MinecraftServer server) {
@@ -1043,7 +1044,7 @@ public final class SelfTest {
         double u = (DeskLayout.S1_U0 + DeskLayout.S1_U1) / 2;
         double d = DeskLayout.SCR_D0 + DeskLayout.SCR_DD * s - DeskLayout.SCR_DH * dist;
         double h = DeskLayout.SCR_H0 + DeskLayout.SCR_DH * s + DeskLayout.SCR_DD * dist;
-        pl.teleportTo(server.overworld(), 1 - (u + DeskLayout.WING) / 16, y + h / 16 - pl.getEyeHeight(), d / 16, 0F, (float) DeskLayout.TILT_DEG);
+        pl.teleportTo(server.overworld(), 1 - u / 16, y + h / 16 - pl.getEyeHeight(), d / 16, 0F, (float) DeskLayout.TILT_DEG);
     }
 
     /** As {@link #faceMonitor}, on monitor 2. */
@@ -1054,7 +1055,7 @@ public final class SelfTest {
         double u = (DeskLayout.S2_U0 + DeskLayout.S2_U1) / 2;
         double d = DeskLayout.SCR_D0 + DeskLayout.SCR_DD * s - DeskLayout.SCR_DH * dist;
         double h = DeskLayout.SCR_H0 + DeskLayout.SCR_DH * s + DeskLayout.SCR_DD * dist;
-        pl.teleportTo(server.overworld(), 1 - (u + DeskLayout.WING) / 16, y + h / 16 - pl.getEyeHeight(), d / 16, 0F, (float) DeskLayout.TILT_DEG);
+        pl.teleportTo(server.overworld(), 1 - u / 16, y + h / 16 - pl.getEyeHeight(), d / 16, 0F, (float) DeskLayout.TILT_DEG);
     }
 
     private static DeskBlockEntity desk(ServerLevel level) {
@@ -1077,7 +1078,7 @@ public final class SelfTest {
     private static void mlClick(ServerLevel level, DeskBlockEntity d, ServerPlayer pl, int mm, double x, double sv) {
         double u = DeskLayout.gx(mm, x);
         double dd = DeskLayout.SCR_D0 + DeskLayout.SCR_DD * sv, hh = DeskLayout.SCR_H0 + DeskLayout.SCR_DH * sv;
-        var target = new net.minecraft.world.phys.Vec3(1 - (u + DeskLayout.WING) / 16, y + hh / 16, dd / 16);
+        var target = new net.minecraft.world.phys.Vec3(1 - u / 16, y + hh / 16, dd / 16);
         pl.teleportTo(level, target.x, y, -1.5, 0F, 0F);
         pl.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, target);
         var h = DeskBlock.hitFor(d, pl);
@@ -1143,7 +1144,7 @@ public final class SelfTest {
         var state = StageDesk.SDX.defaultBlockState().setValue(DeskBlock.FACING, Direction.NORTH);
         level.setBlock(at, state, 3);
         DeskBlock.place(level, at, state);
-        expect("SD-X places ten blocks across (eight of deck between two wings)", level.getBlockState(at.west(9)).is(StageDesk.SDX) && level.getBlockState(at.west(9).south(2).above()).is(StageDesk.SDX));
+        expect("SD-X places ten blocks across, four deep", level.getBlockState(at.west(9)).is(StageDesk.SDX) && level.getBlockState(at.west(9).south(3).above()).is(StageDesk.SDX));
         DeskBlockEntity x = level.getBlockEntity(at) instanceof DeskBlockEntity b ? b : null;
         expect("SD-X has the desk block entity and is an SD-X", x != null && x.sdx() && !desk(level).sdx());
         if (x == null) {
@@ -1153,9 +1154,9 @@ public final class SelfTest {
         e.faderMode = 3;
         // clicks from an eye in the world, straight down onto a control or ahead onto the panel
         java.util.function.BiFunction<double[], double[], DeskLayout.Hit> ray = (eye, v) -> DeskBlock.hitFor(x,
-                new net.minecraft.world.phys.Vec3(at.getX() + 1 - (eye[0] + DeskLayout.WING) / 16, at.getY() + eye[2] / 16, at.getZ() + eye[1] / 16),
+                new net.minecraft.world.phys.Vec3(at.getX() + 1 - eye[0] / 16, at.getY() + eye[2] / 16, at.getZ() + eye[1] / 16),
                 new net.minecraft.world.phys.Vec3(-v[0], v[2], v[1]));
-        java.util.function.BiFunction<Double, Double, DeskLayout.Hit> down = (u, dd) -> ray.apply(new double[] {u, dd, 30}, new double[] {0, 0, -1});
+        java.util.function.BiFunction<Double, Double, DeskLayout.Hit> down = (u, dd) -> ray.apply(new double[] {u * dev.tonyd365.stagedesk.desk.SdxLayout.DSCALE, dd * dev.tonyd365.stagedesk.desk.SdxLayout.DSCALE, 30}, new double[] {0, 0, -1});
         DeskLayout.Hit h = down.apply(dev.tonyd365.stagedesk.desk.SdxLayout.TK_U0[0] + 1, dev.tonyd365.stagedesk.desk.SdxLayout.TK_D1 - 1.9);
         expect("SD-X left target column, first key", h != null && h.kind().equals("target") && h.index() == 0 && h.value() == 0);
         h = down.apply(dev.tonyd365.stagedesk.desk.SdxLayout.MC_U0 + 1, dev.tonyd365.stagedesk.desk.SdxLayout.MK_D1 - 0.5);
@@ -1181,7 +1182,7 @@ public final class SelfTest {
         expect("SD-X click ahead hits monitor 1", h != null && !h.kind().equals("fader") && !h.kind().equals("key") && !h.kind().equals("target"));
         h = ray.apply(new double[] {dev.tonyd365.stagedesk.desk.SdxLayout.SCR_DU + dev.tonyd365.stagedesk.desk.SdxLayout.SCR_K * (dev.tonyd365.stagedesk.desk.SdxLayout.STRIP_U0 + dev.tonyd365.stagedesk.desk.SdxLayout.STRIP_U1) / 2, 10, 22}, new double[] {0, 1, 0.1});
         expect("SD-X panel target column", h != null && (h.kind().equals("target") || h.kind().equals("tkpage")) && h.index() == 3);
-        expect("SD-X top row of parts placed", level.getBlockState(at.west(9).south(2).above(2)).is(StageDesk.SDX));
+        expect("SD-X top row of parts placed", level.getBlockState(at.west(9).south(3).above(2)).is(StageDesk.SDX));
         // look at it for the screenshot
         level.getServer().getPlayerList().getPlayers().get(0).teleportTo(level, at.getX() - 4.0, y + 4.4, at.getZ() - 6.6, 0F, 34F);
     }
@@ -1348,7 +1349,7 @@ public final class SelfTest {
         DeskLayout.Hit hit = DeskLayout.ray(20, -12, 26, tu - 20, td + 12, th - 26, e, 0);
         expect("Monitor hit -> channel 3", hit != null && hit.kind().equals("grid") && hit.index() == 2);
         // and a look at the Go button on the deck
-        DeskLayout.Hit go = DeskLayout.ray(55, -12, 26, 55.25 - 55, 10.35 + 12, DeskLayout.DECK - 26, e, 0);
+        DeskLayout.Hit go = DeskLayout.ray(55 * DeskLayout.DSCALE, -12, 26, 55.25 * DeskLayout.DSCALE - 55 * DeskLayout.DSCALE, 10.35 * DeskLayout.DSCALE + 12, DeskLayout.DECK - 26, e, 0);
         expect("Deck hit -> Go", go != null && "GO".equals(go.key()));
         DeskBlock.apply(d, new DeskLayout.Hit("select", 0, null, 0));
         expect("Fader 1 select", e.tokens.equals(List.of("SUB", "1")));
@@ -1449,7 +1450,7 @@ public final class SelfTest {
         expect("Copy/Delete palette", e.palettes.get("CP").containsKey(3) && !e.palettes.get("CP").containsKey(1));
         keys(d, "SNEAK 0 ENTER");
         keys(d, "SNEAK 0 ENTER");
-        expect("Looking at the monitor glass", DeskLayout.onGlass(20, -12, 26, tu - 20, td + 12, th - 26) && !DeskLayout.onGlass(55, -12, 26, 0.25, 22.35, DeskLayout.DECK - 26));
+        expect("Looking at the monitor glass", DeskLayout.onGlass(20, -12, 26, tu - 20, td + 12, th - 26) && !DeskLayout.onGlass(55 * DeskLayout.DSCALE, -12, 26, 0.25 * DeskLayout.DSCALE, 22.35 * DeskLayout.DSCALE, DeskLayout.DECK - 26));
         // milestone 5: tracking, update, cue only, times, follow, mark, lists, cue out (in list 3)
         keys(d, "SNEAK 0 ENTER");
         keys(d, "CHAN 5 AT 5 0 ENTER");
@@ -1658,7 +1659,7 @@ public final class SelfTest {
             double gsv = (chm[2] + chm[3]) / 2;
             double dd = DeskLayout.SCR_D0 + DeskLayout.SCR_DD * gsv, hh = DeskLayout.SCR_H0 + DeskLayout.SCR_DH * gsv;
             // desk faces north at x 0..-5: panel u -> world x = 1 - u/16, depth -> z = d/16
-            var target = new net.minecraft.world.phys.Vec3(1 - (gu + DeskLayout.WING) / 16, y + hh / 16, dd / 16);
+            var target = new net.minecraft.world.phys.Vec3(1 - gu / 16, y + hh / 16, dd / 16);
             pl.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, target);
             var pick = pl.pick(pl.isCreative() ? 5 : 4.5, 1F, false);
             boolean onDesk = pick instanceof net.minecraft.world.phys.BlockHitResult bh && level.getBlockState(bh.getBlockPos()).getBlock() instanceof DeskBlock;

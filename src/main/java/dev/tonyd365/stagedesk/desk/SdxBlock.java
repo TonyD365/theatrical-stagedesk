@@ -9,7 +9,7 @@ public class SdxBlock extends DeskBlock {
 
     @Override
     public int cols() {
-        return SdxLayout.COLS + 2;
+        return SdxLayout.BLOCKS;
     }
 
     @Override

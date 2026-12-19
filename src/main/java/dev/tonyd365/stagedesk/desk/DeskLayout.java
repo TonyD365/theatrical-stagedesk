@@ -18,7 +18,13 @@ public final class DeskLayout {
     }
 
     public static final int COLS = 6;
+    /** The deck is drawn and hit-tested in its own frame, WIDTH x 32 units; the block grid is {@code BLOCKS} wide, so the deck is scaled up
+     * by DSCALE (width and depth, not height) to fill the footprint as wide as the monitors. */
     public static final double WIDTH = COLS * 16;
+    public static final int BLOCKS = COLS + 2;
+    public static final double DSCALE = BLOCKS * 16 / WIDTH, REAL_W = BLOCKS * 16;
+    /** The monitors stand this far behind where they did on the unscaled deck (one more row of blocks of deck depth). */
+    public static final double MON_D = 16;
     public static final double DECK = 5;
     /** The deck's usable plate, between the front palm rest and the back edge. */
     public static final double PLATE_D0 = 3.2, PLATE_D1 = 24;
@@ -335,12 +341,12 @@ public final class DeskLayout {
     /** How much taller the monitors are than the first Eos-look build (26 -> 35 units of glass): the glass grows downward in s
      * (everything under the content moves down by this much) and the glass origin moves up the same, so the bottom edge stays put. */
     public static final double TALL = 9.0;
-    public static final double SCR_DD = 0.139, SCR_DH = 0.990, SCR_D0 = 36 + TALL * SCR_DD, SCR_H0 = 4.5 + TALL * SCR_DH, SCR_LEN = 27.4;
+    public static final double SCR_DD = 0.139, SCR_DH = 0.990, SCR_D0 = 36 + MON_D + TALL * SCR_DD, SCR_H0 = 4.5 + TALL * SCR_DH, SCR_LEN = 27.4;
     public static final double TILT_DEG = Math.toDegrees(Math.atan2(SCR_DD, SCR_DH));
     /** The monitors are wider than the first Eos-look build (46 -> 58 units): every x of the layout (0-46) is stretched by KX on the
-     * glass while text keeps its size, so columns and margins open up. They overhang the deck by up to WING on each side. */
-    public static final double LAYOUT_W = 46, GLASS_W = 58, KX = GLASS_W / LAYOUT_W, WING = 16;
-    public static final double S1_U0 = WIDTH / 2 - 0.8 - GLASS_W, S1_U1 = WIDTH / 2 - 0.8, S2_U0 = WIDTH / 2 + 0.8, S2_U1 = WIDTH / 2 + 0.8 + GLASS_W,
+     * glass while text keeps its size, so columns and margins open up. They are as wide as the (scaled) deck. */
+    public static final double LAYOUT_W = 46, GLASS_W = 58, KX = GLASS_W / LAYOUT_W;
+    public static final double S1_U0 = REAL_W / 2 - 0.8 - GLASS_W, S1_U1 = REAL_W / 2 - 0.8, S2_U0 = REAL_W / 2 + 0.8, S2_U1 = REAL_W / 2 + 0.8 + GLASS_W,
             GLASS_S0 = 0.8 - TALL, GLASS_S1 = 26.6;
     // monitor regions, in s (up the glass)
     public static final double TOP_S0 = 25.81, CONTENT_S0 = 2.45 - TALL, CONTENT_S1 = 25.75, TAB_S0 = 1.5 - TALL, TAB_S1 = 2.37 - TALL, CMD_S0 = 0.8 - TALL, CMD_S1 = 1.45 - TALL; // Eos: 24 px tab bar, 18 px command line
@@ -1132,7 +1138,7 @@ public final class DeskLayout {
         return Math.max(0, Math.min(100, (d - d0) / (d1 - d0) * 100));
     }
 
-    /** A point on the deck. */
+    /** A point on the deck, in the deck's own frame (the panel's u and depth divided by {@link #DSCALE}). */
     public static Hit deck(double u, double d, int netRows) {
         if (u >= NET_U0 && u <= NET_U1) {
             for (int i = 0; i < netRows; i++) {
@@ -1204,7 +1210,7 @@ public final class DeskLayout {
         }
         if (vh < 0) {
             double t = (DECK - oh) / vh;
-            return deck(ou + vu * t, od + vd * t, netRows);
+            return deck((ou + vu * t) / DSCALE, (od + vd * t) / DSCALE, netRows);
         }
         return null;
     }

@@ -4,7 +4,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import dev.tonyd365.stagedesk.StageDesk;
-import dev.tonyd365.stagedesk.desk.DeskLayout;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.LightTexture;
@@ -126,7 +125,6 @@ public final class PanelDraw {
         pose.translate(0.5, 0, 0.5);
         pose.mulPose(Axis.YP.rotationDegrees(180F - facing.toYRot()));
         pose.translate(-0.5, 0, -0.5);
-        pose.translate(-DeskLayout.WING / 16, 0, 0); // the deck stands one wing in from the grid's left edge
         return new PanelDraw(pose, buffers);
     }
 
@@ -139,6 +137,22 @@ public final class PanelDraw {
         pose.pushPose();
         pose.translate(0, h0 / 16, d0 / 16);
         pose.mulPose(Axis.XP.rotationDegrees((float) deg));
+    }
+
+    /** Draws what follows scaled {@code k} across and in depth (not in height); undo with {@link #unscale()}. The web recording stays in the deck's own frame. */
+    public void scale(double k) {
+        if (rec != null) {
+            return;
+        }
+        pose.pushPose();
+        pose.scale((float) k, 1F, (float) k);
+    }
+
+    public void unscale() {
+        if (rec != null) {
+            return;
+        }
+        pose.popPose();
     }
 
     /** Moves what follows {@code du} across (u); undo with {@link #untilt()}. */

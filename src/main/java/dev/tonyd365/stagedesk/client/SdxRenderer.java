@@ -48,6 +48,7 @@ final class SdxRenderer {
     static void draw(PanelDraw p, DeskBlockEntity be, int light, int tier) {
         DeskEngine e = be.engine;
         double dk = DECK;
+        p.scale(DSCALE); // the deck is drawn in its own frame and scaled up to the full footprint
         // body: black shell, front lip, deck plate, raised back edge under the panel
         p.box(0, WIDTH, 0, 32, 0, dk - 0.3, BODY, light);
         p.box(0, WIDTH, 0, PALM_D, 0, dk + 0.2, LIP, light);
@@ -175,7 +176,8 @@ final class SdxRenderer {
         }
 
         // the display panel on its arm: the SD-1 monitors scaled up, side by side, with the fourth target column
-        p.box(8, WIDTH - 8, 33, 44, 0, 8, BODY, light);
+        p.unscale();
+        p.box(8, REAL_W - 8, 33 + DeskLayout.MON_D, 44 + DeskLayout.MON_D, 0, 8, BODY, light);
         p.frame(SCR_DU, SCR_DD, SCR_DH, SCR_K);
         p.tilt(DeskLayout.SCR_D0, DeskLayout.SCR_H0, DeskLayout.TILT_DEG);
         p.box(DeskLayout.S1_U0 - 0.8, STRIP_U1 + 0.6, 0, 1.2, DeskLayout.GLASS_S0 - 1.2, DeskLayout.SCR_LEN + 0.2, 0x0E0F11, light);

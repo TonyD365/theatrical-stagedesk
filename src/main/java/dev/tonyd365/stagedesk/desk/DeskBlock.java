@@ -33,7 +33,6 @@ import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
-import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
@@ -43,9 +42,10 @@ import org.jetbrains.annotations.Nullable;
  */
 public class DeskBlock extends BaseEntityBlock {
 
-    /** Rows 0-1: the desk; row 2: the monitors' stands behind it; row 3: the monitors' upper half, above row 2. */
-    /** The deck is {@link DeskLayout#WING} units in from each side of the block grid: the wider monitors overhang it above the wing blocks. */
-    public static final int COLS = DeskLayout.COLS + 2, ROWS = 5; // desk (2), stands, and two rows of monitor above them (the taller monitors)
+    /** Rows 0-2: the desk; row 3: the monitors' stands behind it; rows 4-5: the monitors, above row 3. */
+    public static final int COLS = DeskLayout.BLOCKS, ROWS = 6; // desk (3 deep), stands, and two rows of monitor above them (the taller monitors)
+    /** Blocks of depth under the deck (the deck is scaled up and takes three). */
+    private static final int DESK_ROWS = 3;
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final IntegerProperty COL = IntegerProperty.create("col", 0, SdxLayout.COLS + 1);
     public static final IntegerProperty ROW = IntegerProperty.create("row", 0, SdxLayout.ROWS - 1);
@@ -74,9 +74,7 @@ public class DeskBlock extends BaseEntityBlock {
 
     @Override
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
-        int col = state.getValue(COL);
-        boolean wing = col == 0 || col == cols(state) - 1;
-        return state.getValue(ROW) <= 1 ? (wing ? Shapes.empty() : FRONT) : FULL; // the wings carry only the monitors' overhang
+        return state.getValue(ROW) <= 2 ? FRONT : FULL;
     }
 
     /** Blocks across (the SD-X is wider). */
@@ -104,11 +102,11 @@ public class DeskBlock extends BaseEntityBlock {
     public static BlockPos mainPos(BlockState s, BlockPos pos) {
         Direction f = s.getValue(FACING);
         int r = s.getValue(ROW);
-        return pos.relative(right(f), -s.getValue(COL)).relative(f.getOpposite(), -Math.min(r, 2)).below(Math.max(0, r - 2));
+        return pos.relative(right(f), -s.getValue(COL)).relative(f.getOpposite(), -Math.min(r, DESK_ROWS)).below(Math.max(0, r - DESK_ROWS));
     }
 
     private static BlockPos partPos(BlockPos main, Direction f, int c, int r) {
-        return main.relative(right(f), c).relative(f.getOpposite(), Math.min(r, 2)).above(Math.max(0, r - 2));
+        return main.relative(right(f), c).relative(f.getOpposite(), Math.min(r, DESK_ROWS)).above(Math.max(0, r - DESK_ROWS));
     }
 
     @Nullable
@@ -466,7 +464,7 @@ public class DeskBlock extends BaseEntityBlock {
     /** A point (or direction) relative to the front-left block, as panel (u, depth, h) in 1/16 block. */
     /** The inverse of {@link #panel}: a panel point (u, d, h in pixels) or direction as a world offset from the main block. */
     public static net.minecraft.world.phys.Vec3 world(Direction f, double u, double d, double h, boolean point) {
-        double ub = (u + (point ? DeskLayout.WING : 0)) / 16, db = d / 16, k = point ? 1 : 0, x, z;
+        double ub = u / 16, db = d / 16, k = point ? 1 : 0, x, z;
         switch (f) {
             case SOUTH -> { x = ub; z = k - db; }
             case EAST -> { z = k - ub; x = k - db; }
@@ -488,7 +486,7 @@ public class DeskBlock extends BaseEntityBlock {
             case WEST -> { u = z; d = x; }
             default -> { u = k - x; d = z; }
         }
-        return new double[] {u * 16 - (point ? DeskLayout.WING : 0), d * 16, w.y * 16};
+        return new double[] {u * 16, d * 16, w.y * 16};
     }
 
     /** Held right-click repeats every 4 ticks: the same button only presses again after 6. */
