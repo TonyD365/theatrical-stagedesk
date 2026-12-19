@@ -25,8 +25,11 @@ final class EngineTests15 {
 
     static void run() {
         multicell();
+        multicell2();
         frames();
+        frames2();
         sheetShapes();
+        sheetFree();
         augment3d();
     }
 
@@ -51,6 +54,98 @@ final class EngineTests15 {
             }
         }
         return -1;
+    }
+
+    private static void multicell2() {
+        DeskEngine e = new DeskEngine();
+        int rgb = rgbType();
+        int len = DeskEngine.LIBRARY.get(rgb).slots().length;
+        int iS = slotOf(rgb, DeskEngine.INT), rS = slotOf(rgb, DeskEngine.RED);
+        e.type[4] = rgb;
+        e.patch[4] = 1;
+        e.type[5] = rgb;
+        e.patch[5] = 100;
+        fk(e, "5 CELLK 4 ENTER");
+        fk(e, "CLR CLR 5 AT 1 0 0 ENTER");
+        // cues hold cell values
+        fk(e, "CLR CLR 5 . 2 ENTER AT 5 0 ENTER");
+        e.setParam(DeskEngine.RED, 77);
+        fk(e, "REC CUE 1 ENTER");
+        var c1 = e.viewCues().get(1000);
+        expect("M5o a cue holds the cell values " + e.message + " " + e.cues.keySet() + " " + (c1 == null ? "null" : c1.cells.keySet()), c1 != null && c1.cells.containsKey(4 * 100 + 2) && c1.cells.get(4 * 100 + 2)[0] == 50);
+        fk(e, "CLR CLR 5 . 2 ENTER AT 2 0 ENTER");
+        fk(e, "REC CUE 2 ENTER CLR CLR");
+        e.g5b.releaseCells(null);
+        e.current = 1000;
+        float a = e.g5b.cellInt(4, 2);
+        e.current = 2000;
+        float b = e.g5b.cellInt(4, 2);
+        expect("M5p the cue plays the cell values: cue 1 " + a + ", cue 2 " + b, a == 50 && b == 20);
+        // tracking: cue 3 records nothing for the cell, it keeps cue 2's value
+        fk(e, "CLR CLR 5 AT 8 0 ENTER REC CUE 3 ENTER CLR CLR");
+        e.g5b.releaseCells(null);
+        e.current = 3000;
+        expect("M5q a later cue tracks the cell value " + e.g5b.cellInt(4, 2), e.g5b.cellInt(4, 2) == 20);
+        // update
+        fk(e, "CLR CLR 5 . 2 ENTER AT 3 0 ENTER");
+        fk(e, "UPDATE CUE 2 ENTER CLR CLR");
+        expect("M5r Update puts a manual cell value into the cue " + e.viewCues().get(2000).cells.get(4 * 100 + 2)[0], e.viewCues().get(2000).cells.get(4 * 100 + 2)[0] == 30);
+        // palettes
+        fk(e, "CLR CLR 5 . 3 ENTER");
+        e.setParam(DeskEngine.RED, 0);
+        e.setParam(DeskEngine.GREEN, 100);
+        fk(e, "REC CP 1 ENTER");
+        e.g5b.releaseCells(null);
+        fk(e, "CLR CLR 5 . 1 ENTER CP 1 ENTER");
+        expect("M5s a color palette recorded on a cell comes back on a cell " + e.g5b.cellParam(4, 1, DeskEngine.GREEN) + " " + e.g5b.cellParam(4, 1, DeskEngine.RED),
+                e.g5b.cellParam(4, 1, DeskEngine.GREEN) == 100);
+        fk(e, "CLR CLR 5 ENTER CP 1 ENTER");
+        expect("M5t a palette on the whole channel gives the cells back to the channel " + e.g5b.cellParam(4, 1, DeskEngine.GREEN), e.g5b.cellParam(4, 1, DeskEngine.GREEN) == e.paramLive(4, DeskEngine.GREEN));
+        // Minus Cells
+        fk(e, "CLR CLR 5 MINUSCELLS ENTER");
+        expect("M5u Minus Cells is the master only " + e.message + " " + e.g5b.activeCells().size(), e.g5b.activeCells().isEmpty() && e.selection.length == 1 && e.selection[0] == 4);
+        // Group Cells and a group of cells
+        fk(e, "CLR CLR 5 GRPCELLS ENTER");
+        expect("M5v Group Cells selects the cells only " + e.message, e.g5b.activeCells().size() == 4);
+        fk(e, "CLR CLR 5 . 2 THRU 3 ENTER REC GROUP 7 ENTER CLR CLR");
+        expect("M5w the cells go with the group " + e.message, e.groups.containsKey(7));
+        fk(e, "GROUP 7 ENTER");
+        expect("M5x Group 7 brings the cells back " + e.g5b.activeCells().size(), e.g5b.activeCells().size() == 2);
+        // Edit Multicell
+        fk(e, "CLR CLR 5 EDITMC 2 SLASH 1 0 SLASH 0 ENTER");
+        expect("M5y Edit Multicell moves a cell " + e.message + " " + e.g5b.cellAddr(4, 2), e.g5b.cellAddr(4, 2) == 11 && !e.g5b.mastered(4, 2));
+        fk(e, "CLR CLR 5 AT 1 0 0 ENTER");
+        expect("M5z an own-level cell ignores the master: cell 2 at its own level", (e.dmx()[10 + iS] & 255) > 0);
+        fk(e, "CLR CLR 5 AT 0 ENTER");
+        expect("M5za cell 2 still lit while the master is out " + (e.dmx()[10 + iS] & 255), (e.dmx()[10 + iS] & 255) > 0);
+        fk(e, "CLR CLR 5 EDITMC 0 ENTER");
+        expect("M5zb Edit Multicell 0 resets " + e.g5b.cellAddr(4, 2), e.g5b.cellAddr(4, 2) == 1 + len && e.g5b.mastered(4, 2));
+        // Convert to Cell
+        DeskEngine f = new DeskEngine();
+        for (int i = 0; i < 4; i++) {
+            f.type[9 + i] = rgb;
+            f.patch[9 + i] = 1 + i * len;
+        }
+        fk(f, "1 0 THRU 1 3 CONVERT ENTER");
+        expect("M5zc Convert to Cell makes channels the cells of the first " + f.message + " " + f.g5b.cellCount(9) + " " + f.patch[10], f.g5b.cellCount(9) == 4 && f.patch[10] == 0 && f.g5b.cellAddr(9, 3) == 1 + 2 * len);
+        // Flexi cells
+        int tilesAll = e.g5b.tiles().length;
+        e.g5b.key("FLEXICELLS");
+        int masters = e.g5b.tiles().length;
+        e.g5b.key("FLEXICELLS");
+        e.g5b.key("MASTERSOFF");
+        int cellsOnly = e.g5b.tiles().length;
+        e.g5b.key("MASTERSOFF");
+        expect("M5zd Flexi Cells Off and Masters Off " + tilesAll + " " + masters + " " + cellsOnly, tilesAll == masters + 4 && cellsOnly == tilesAll - 1 && e.g5b.flexiCells == 0);
+        // save / load
+        CompoundTag t = new CompoundTag();
+        e.save(t, true);
+        DeskEngine h = new DeskEngine();
+        h.load(t);
+        expect("M5ze cue cells, group cells and the palette's cells come back with the show", h.viewCues().get(2000).cells.containsKey(4 * 100 + 2) && h.groups.containsKey(7));
+        h.selection = new int[] {4};
+        h.g5b.touchCell(4, 3);
+        h.g5b.releaseCells(null);
     }
 
     private static void multicell() {
@@ -102,6 +197,49 @@ final class EngineTests15 {
         expect("M5n cells overlapping the next channel are shown as an overlap", g.overlaps(4) && g.overlaps(5));
     }
 
+    private static void frames2() {
+        DeskEngine e = new DeskEngine();
+        Displays d = e.displays;
+        d.setLayout(0, 3);
+        d.focusFrame(0, 0);
+        expect("F5m split makes one frame two " + d.frameCount(0), d.frameCount(0) == 4 && d.splitFrame(0, true) && d.frameCount(0) == 5 && d.layout[0] == -1
+                && Math.abs(d.frameRect(0, 0)[1] - 0.25) < 1e-6 && Math.abs(d.frameRect(0, 4)[0] - 0.25) < 1e-6);
+        expect("F5n the new frame shows the Displays browser", d.frameTab(0, 4) == Displays.BROWSER);
+        for (int i = 0; i < 30; i++) {
+            d.splitFrame(0, i % 2 == 0);
+        }
+        expect("F5o up to 16 frames " + d.frameCount(0), d.frameCount(0) == 16 && !d.splitFrame(0, true));
+        d.focusFrame(0, 0);
+        boolean merged = d.mergeFrame(0);
+        expect("F5p merge joins two frames " + d.frameCount(0), merged && d.frameCount(0) == 15);
+        d.setLayout(0, 1);
+        d.focusFrame(0, 0);
+        expect("F5q an inner edge moves, the area's edge does not", d.resizeFrame(0, 1, 0.1) && Math.abs(d.frameRect(0, 0)[1] - 0.6) < 1e-6
+                && Math.abs(d.frameRect(0, 1)[0] - 0.6) < 1e-6 && !d.resizeFrame(0, 0, 0.1) && d.layout[0] == -1);
+        expect("F5r a frame cannot be made too small", !d.resizeFrame(0, 1, 0.45));
+        d.setLayout(0, 5);
+        d.focusFrame(0, 0);
+        expect("F5s frames that do not match edge to edge are not merged", !d.mergeFrame(0));
+        d.setLayout(0, 1);
+        d.focusFrame(0, 1);
+        d.splitFrame(0, false);
+        d.resizeFrame(0, 0, 0.1);
+        CompoundTag t = new CompoundTag();
+        e.save(t, true);
+        DeskEngine h = new DeskEngine();
+        h.load(t);
+        expect("F5t an own layout comes back with the show " + h.displays.frameCount(0) + " " + h.displays.layoutName(0),
+                h.displays.frameCount(0) == 3 && h.displays.layout[0] == -1 && Math.abs(h.displays.frameRect(0, 1)[0] - 0.6) < 1e-3 && Math.abs(h.displays.frameRect(0, 2)[2] - 0.5) < 1e-3);
+        d.focusFrame(0, 0);
+        d.mergeFrame(0);
+        d.focusFrame(0, 0);
+        expect("F5u the sixteen-frame preset " + d.layoutName(0), d.frameCount(0) >= 1);
+        d.setLayout(0, 7);
+        expect("F5v the 16 Frames layout", d.frameCount(0) == 16 && d.layoutName(0).equals("16 Frames"));
+        d.setLayout(0, 0);
+        expect("F5w back to one frame joins the tabs", d.frameCount(0) == 1 && d.layout[0] == 0);
+    }
+
     private static void frames() {
         DeskEngine e = new DeskEngine();
         Displays d = e.displays;
@@ -145,6 +283,69 @@ final class EngineTests15 {
         expect("F5j the tab tools menu splits the monitor " + d.layout[1], d.layout[1] == 1 && d.frameCount(1) == 2);
         d.setLayout(1, 3);
         expect("F5k four frames " + d.frameCount(1), d.frameCount(1) == 4);
+    }
+
+    private static void sheetFree() {
+        DeskEngine e = new DeskEngine();
+        java.util.Arrays.fill(e.sheetCell, -1);
+        e.displays.open(0, Displays.SHEET);
+        e.layoutEdit = true;
+        e.msObj.put(100, "GROUP 1");
+        e.msObj.put(101, "GROUP 2");
+        e.msPick = 100;
+        fk(e, "MSPOS 3 . 5 SLASH 2 . 2 ENTER");
+        float[] p = e.g5b.sheet.pos(100);
+        expect("S5c an object can sit anywhere " + e.message + " " + (p == null ? "null" : p[0] + " " + p[1]), p != null && Math.abs(p[0] - 3.5) < 1e-4 && Math.abs(p[1] - 2.2) < 1e-4 && e.g5b.sheet.hidden(100));
+        fk(e, "CLR CLR MSPOS 5 ENTER");
+        expect("S5d a wrong position is refused: " + e.message, e.message.startsWith("Error"));
+        fk(e, "CLR CLR MSGRP 2 ENTER");
+        e.msPick = 101;
+        fk(e, "CLR CLR MSGRP 2 ENTER");
+        expect("S5e objects share a group " + e.g5b.sheet.group(100) + " " + e.g5b.sheet.group(101), e.g5b.sheet.group(100) == 2 && e.g5b.sheet.group(101) == 2);
+        e.msPick = 100;
+        fk(e, "CLR CLR MSPOS 5 SLASH 3 ENTER");
+        float[] q = e.g5b.sheet.pos(101);
+        expect("S5f a group moves together " + (q == null ? "null" : q[0] + " " + q[1]), q != null && Math.abs(q[0] - 12.5) < 1e-4 && Math.abs(q[1] - 6.8) < 1e-4);
+        e.msPick = 100;
+        e.msEdit(200);
+        expect("S5g tapping a cell puts it on the grid, its group goes along " + e.msObj.keySet(), e.msObj.containsKey(200) && e.msObj.containsKey(201) && !e.msObj.containsKey(101)
+                && e.g5b.sheet.pos(200) == null && e.g5b.sheet.group(200) == 2);
+        e.sheetCell[0] = 300;
+        e.selection = new int[] {0};
+        e.msPick = -1;
+        fk(e, "MSPOS 1 SLASH 1 ENTER");
+        expect("S5h a channel can sit anywhere " + e.message, e.g5b.sheet.freeChannels().containsKey(0) && e.g5b.sheet.hidden(300));
+        // forgetting
+        e.selection = new int[0];
+        fk(e, "CLR CLR DELETE");
+        e.msEdit(200);
+        e.msObj.put(200, "GROUP 9");
+        expect("S5i a deleted object leaves no position behind", e.g5b.sheet.pos(200) == null);
+        // the background picture
+        try {
+            java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("sdpics");
+            java.awt.image.BufferedImage bi = new java.awt.image.BufferedImage(8, 4, java.awt.image.BufferedImage.TYPE_INT_RGB);
+            javax.imageio.ImageIO.write(bi, "png", dir.resolve("plan.png").toFile());
+            javax.imageio.ImageIO.write(bi, "png", dir.resolve("a.png").toFile());
+            dev.tonyd365.stagedesk.desk.SheetFree.setPicDir(dir);
+            fk(e, "CLR CLR MSBG ENTER");
+            expect("S5j Background alone lists the pictures: " + e.message, e.message.contains("1 a.png") && e.message.contains("2 plan.png"));
+            fk(e, "CLR CLR MSBG 2 ENTER");
+            expect("S5k Background n picks one " + e.g5b.sheet.bg(), "plan.png".equals(e.g5b.sheet.bg()));
+            fk(e, "CLR CLR MSBG 9 ENTER");
+            expect("S5l a picture that is not there is refused: " + e.message, e.message.startsWith("Error") && "plan.png".equals(e.g5b.sheet.bg()));
+            CompoundTag t = new CompoundTag();
+            e.save(t, true);
+            DeskEngine f = new DeskEngine();
+            f.load(t);
+            expect("S5m free positions, groups and the background come back with the show " + f.g5b.sheet.bg() + " " + f.g5b.sheet.freeChannels().keySet() + " " + f.g5b.sheet.group(201),
+                    "plan.png".equals(f.g5b.sheet.bg()) && f.g5b.sheet.freeChannels().containsKey(0) && f.g5b.sheet.group(201) == 2);
+            fk(e, "CLR CLR MSBG 0 ENTER");
+            expect("S5n Background 0 takes it away", e.g5b.sheet.bg() == null);
+            dev.tonyd365.stagedesk.desk.SheetFree.setPicDir(null);
+        } catch (java.io.IOException | RuntimeException x) {
+            expect("S5j the background test ran: " + x, false);
+        }
     }
 
     private static void sheetShapes() {

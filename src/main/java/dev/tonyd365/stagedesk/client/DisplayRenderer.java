@@ -216,7 +216,7 @@ final class DisplayRenderer {
         }
     }
 
-    /** The frames of the monitor: each draws its own tab, squeezed into its part of the area (a frame tap focuses it). */
+    /** The frames of the monitor: each draws its own tab at one scale into its part of the area (a frame tap focuses it). */
     private static void frames(DeskEngine e, int m, int tab) {
         Displays ds = e.displays;
         int n = ds.frameCount(m);
@@ -230,10 +230,10 @@ final class DisplayRenderer {
             double[] r = ds.frameRect(m, f);
             double fx0 = area[0] + r[0] * w, fx1 = area[0] + r[1] * w, fs1 = area[3] - r[2] * h, fs0 = area[3] - r[3] * h;
             // the frame's own drawing: the tab laid out for the whole area, mapped into the frame
-            fkx = (fx1 - fx0) / w;
-            fks = (fs1 - fs0) / h;
+            // one scale for both directions (real proportions, text unsqueezed), from the frame's top left
+            fkx = fks = Math.min((fx1 - fx0) / w, (fs1 - fs0) / h);
             fox = fx0 - area[0] * fkx;
-            fos = fs0 - area[2] * fks;
+            fos = fs1 - area[3] * fks;
             fOn = true;
             double[] keep = cr;
             cr = new double[] {area[0], area[1], area[2], area[3]};
@@ -663,6 +663,21 @@ final class DisplayRenderer {
     /** One channel tombstone. */
     /** Size factor of the tiles being drawn (the tab's zoom), 1 normal. */
     private static double ts = 1;
+
+    /** The tile of a cell of a multicell fixture: its number, its level and its colour. */
+    private static void cellTile(DeskEngine e, int ch, int cell, double x0, double x1, double s0, double s1) {
+        double z = ts;
+        var g = e.g5b;
+        boolean sel = g.cellSelected(ch, cell);
+        fl(0, x0, x1, s0, s1, sel ? 0xD8A020 : 0x50505C, 0x18181C);
+        rl(1, x0 + 0.08, x1 - 0.08, s1 - 0.62 * z, s1 - 0.08, 0x24242A);
+        textC((ch + 1) + "." + cell, x0, x1, s1 - 0.13 * z, 0.45 * z, sel ? 0xFFF0F0F0 : 0xFFA8A8B4);
+        int[] v = g.cellShow(ch, cell);
+        textC(v[0] >= 100 ? "FL" : Integer.toString(v[0]), x0, x1, s1 - 0.7 * z, 0.5 * z, v[0] > 0 ? 0xFFE8E8E8 : 0xFF6A6A74);
+        if (v[1] >= 0 && v[1] != 0) {
+            rect(x0 + 0.2, x1 - 0.2, s0 + 0.12, s0 + 0.12 + 0.2 * z, v[1] | 0xFF000000);
+        }
+    }
 
     private static void tile(DeskEngine e, int ch, double x0, double x1, double s0, double s1, boolean sel) {
         double z = ts;
@@ -1619,7 +1634,7 @@ final class DisplayRenderer {
             double top = CONTENT_S1 - 0.05;
             if (!e.tableView) {
                 ts = DeskLayout.scale(e, curM);
-                int cols = DeskLayout.cols(e, curM), first = DeskLayout.gridTop(e, curM) * cols, rows = DeskLayout.rowTops(e, curM).length - 1, n = e.flexiChans().length;
+                int cols = DeskLayout.cols(e, curM), first = DeskLayout.gridTop(e, curM) * cols, rows = DeskLayout.rowTops(e, curM).length - 1, n = e.g5b.tiles().length;
                 if (n > first + rows * cols || first > 0) {
                     // the count sits right of centre (the middle is Blind's target name)
                     text((first + 1) + "-" + Math.min(n, first + rows * cols) + " of " + n, 30, top, 0.55, DIM);
@@ -1702,6 +1717,10 @@ final class DisplayRenderer {
             if (d[1] == 1) {
                 rl(2, b.x0 - 0.16, b.x0 - 0.08, b.s0, b.s1, 0xC8C8D0); // a gap in the channel numbers: a vertical line before the tile
             }
+            if (d[0] >= 1000) {
+                cellTile(e, d[0] % 1000, d[0] / 1000, b.x0, b.x1, b.s0, b.s1);
+                return;
+            }
             boolean sel = false;
             for (int i : e.selection) {
                 sel |= i == d[0];
@@ -1716,17 +1735,43 @@ final class DisplayRenderer {
             frame(b.x0, b.x1, b.s0, b.s1, 0x6A6C72, 0x1E1F23);
             textC((String) b.data, b.x0, b.x1, b.s1 - 0.2, 0.6, TXT);
         });
+        PAINTERS.put("sheetBg", (e, b) -> {
+            // the picture of the sheet, in blocks (a quarter cell each): the part in view
+            Object[] d = (Object[]) b.data;
+            SheetImages.Img img = SheetImages.get((String) d[0]);
+            if (img == null) {
+                return;
+            }
+            int top = (Integer) d[1], vis = (Integer) d[2], pan = (Integer) d[3], vcols = (Integer) d[4];
+            double cw = (Double) d[5], rh = (Double) d[6], bw = cw / 4, bh = rh / 4;
+            int b0 = pan * 4, b1 = Math.min(img.w(), (pan + vcols) * 4), r0 = top * 4, r1 = Math.min(img.h(), (top + vis) * 4);
+            for (int r = r0; r < r1; r++) {
+                double t = SHEET_TOP - (r - r0) * bh;
+                for (int c = b0; c < b1; c++) {
+                    int px = img.rgb()[r * img.w() + c];
+                    if ((px >>> 24) < 40) {
+                        continue;
+                    }
+                    double x = 1 + (c - b0) * bw;
+                    rect(x, x + bw, t - bh, t, ((px >> 16 & 255) * 60 / 100) << 16 | ((px >> 8 & 255) * 60 / 100) << 8 | (px & 255) * 60 / 100);
+                }
+            }
+        });
         PAINTERS.put("sheetCell", (e, b) -> {
             int[] d = (int[]) b.data;
             int cell = d[0], ch = d[1], col = d[2], abs = cell / SHEET_COLS;
             double x = b.x0, t = b.s1;
             final double SHEET_W = b.x1 - b.x0, SHEET_ROW = b.s1 - b.s0; // the cell at the sheet's zoom
-            if (e.layoutEdit) {
+            int fl = d.length > 3 ? d[3] : 0; // 1: its object or channel is drawn elsewhere (free position), 2: the free one
+            if (e.layoutEdit && fl != 2) {
                 // edit grid: dotted cell corners, like the Eos magic sheet editor's grid
                 rect(x - 0.04, x + 0.04, t - 0.08, t, 0x3A3A3A);
                 if (col == SHEET_COLS - 1) {
                     rect(x + SHEET_W - 0.04, x + SHEET_W + 0.04, t - 0.08, t, 0x3A3A3A);
                 }
+            }
+            if (fl == 1) {
+                return;
             }
             String obj = e.msObj.get(cell);
             if (obj != null) {

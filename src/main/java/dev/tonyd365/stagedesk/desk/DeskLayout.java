@@ -571,7 +571,7 @@ public final class DeskLayout {
     /** The Magic Sheet editor (edit mode): sheets, object looks and quick placing. */
     public static final String[][] MS_PAGES = {{"MSHEET", "MSSIZE", "MSSHAPE", "MSFONT", "MSCOLOR", "QLAYOUT"},
         {"QTARGET", "MSBTN", "MSSOFT", "MSCMD", "MSFADER", "PIXMAPK"}, {"LABEL", "SNAPSHOT", "GROUP", "MACRO", "CP", "PRESET"},
-        {"MSLINE", "MSBOX", "MSARRAY", "MSALIGN"}};
+        {"MSLINE", "MSBOX", "MSARRAY", "MSALIGN"}, {"MSPOS", "MSGRP", "MSBG"}};
     /** Blind softkey pages: {Release} takes the selected channels' data out of the Blind cue or target. */
     public static final String[][] BLIND_PAGES = {
         {"REL", "MAKENULL", "HILITE", "HOME", "PATCH", "SELMAN"},
@@ -581,7 +581,8 @@ public final class DeskLayout {
         {"PROPORTION", "CURVE", "GMEXEMPT", "INVPAN", "INVTILT", "SWAPPT"},
         {"LDFLAGS", "UNPATCH", "PREHEAT", "PART", "LABEL", "OFFSET"},
         {"TYPE", "PATH", "CHCHECK", "FLASHSK", "DATA", "FORMAT"},
-        {"TEXTK", "CELLK", "POS3D", "ORIENT", "PATCHSUB"}};
+        {"TEXTK", "CELLK", "POS3D", "ORIENT", "PATCHSUB"},
+        {"EDITMC", "CONVERT", "MINUSCELLS", "GRPCELLS", "FLEXICELLS", "MASTERSOFF"}};
 
     /** The softkey pages in force (More SK steps through them). */
     public static String[][] pages(DeskEngine e) {
@@ -727,7 +728,7 @@ public final class DeskLayout {
     public static final String[] GROUP_SOFT = {"INSBEFORE", "INSAFTER", "REORDER", "REVERSE", "RANDOM", "FORMAT"};
     /** Group List, {Offset} page (More SK): Offset and its sub-group words. */
     public static final String[][] GROUP_PAGES = {GROUP_SOFT, {"OFFSET", "ODD", "EVEN", "MIRRORIN", "CHPERGRP", "INTERLEAVE"},
-        {"LPAREN", "RPAREN", "ICONK", "REPLACE"}};
+        {"LPAREN", "RPAREN", "ICONK", "REPLACE"}, {"GRPCELLS", "MINUSCELLS"}};
 
     /** Palette softkeys (Eos palette list): the palette's options. */
     /** Macro Editor softkeys. */
@@ -873,7 +874,7 @@ public final class DeskLayout {
 
     /** Top of each visible grid row (and one more entry: the bottom of the last), from the scroll position. */
     public static double[] rowTops(DeskEngine e, int m) {
-        int[] shown = e.flexiChans();
+        int[] shown = e.g5b.tiles();
         List<Double> r = new ArrayList<>();
         double s = GRID_TOP;
         int n = cols(e, m);
@@ -884,7 +885,7 @@ public final class DeskLayout {
         for (int row = gridTop(e, m); row * n < shown.length; row++) {
             boolean t = false;
             for (int i = row * n; i < Math.min(shown.length, (row + 1) * n); i++) {
-                t |= tall(e, shown[i]);
+                t |= shown[i] < 1000 && tall(e, shown[i]);
             }
             double h = fixed > 0 ? fixedH : (t ? TILE_TALL : TILE_SHORT) * sc;
             if (s - h < gridBottom(e, m)) {
@@ -1027,7 +1028,7 @@ public final class DeskLayout {
             return Math.max(0, Math.min(e.displays.scroll[m], over));
         }
         int n = d == Displays.SHEET ? SHEET_COLS : layout ? GRID_COLS : cols(e, m);
-        int rows = ((d == Displays.SHEET ? SHEET_CELLS : layout ? LAYOUT_CELLS : e.flexiChans().length) + n - 1) / n;
+        int rows = ((d == Displays.SHEET ? SHEET_CELLS : layout ? LAYOUT_CELLS : e.g5b.tiles().length) + n - 1) / n;
         int vis = d == Displays.SHEET ? sheetRows(e, m) : layout ? layoutRows(d, m) : e.hundredMode == 1 ? 5 : e.hundredMode == 2 ? 4
                 : Math.max(1, (int) ((GRID_TOP - gridBottom(e, m)) / (TILE_SHORT * scale(e, m) + 0.3)));
         return Math.max(0, Math.min(e.displays.scroll[m], rows - vis));
@@ -1065,7 +1066,15 @@ public final class DeskLayout {
         }
         r.add(new MenuRow("row", "lock", "Lock Frame", e.menuMon >= 0 && e.displays.locked[e.menuMon], true, null, null));
         r.add(new MenuRow("row", "newtabs", "Open New Tabs In This Frame", e.displays.newTabsMon == e.menuMon && e.menuMon >= 0 && e.displays.newTabsFrame == e.displays.fsel[e.menuMon], true, null, null));
-        r.add(new MenuRow("row", "frames", "Frames: " + Displays.LAYOUTS[e.menuMon >= 0 ? e.displays.layout[e.menuMon] : 0], false, true, null, null));
+        r.add(new MenuRow("row", "frames", "Frames: " + (e.menuMon >= 0 ? e.displays.layoutName(e.menuMon) : "1 Frame"), false, true, null, null));
+        r.add(new MenuRow("zoom", "fsplitc", "Split Frame: Columns", false, true, "fsplitr", "Rows"));
+        if (e.menuMon >= 0 && e.displays.frameCount(e.menuMon) > 1) {
+            r.add(new MenuRow("row", "fmerge", "Merge Frame", false, true, null, null));
+            r.add(new MenuRow("zoom", "fleftin", "Left Edge In", false, true, "fleft", "Out"));
+            r.add(new MenuRow("zoom", "frightin", "Right Edge In", false, true, "fright", "Out"));
+            r.add(new MenuRow("zoom", "ftopin", "Top Edge In", false, true, "ftop", "Out"));
+            r.add(new MenuRow("zoom", "fbottomin", "Bottom Edge In", false, true, "fbottom", "Out"));
+        }
         r.add(new MenuRow("zoom", "zoomout", "Zoom Out", false, true, "zoomin", "Zoom In"));
         if (tab == Displays.CHANNELS) {
             r.add(new MenuRow("sub", "sub", (e.blind ? "Blind" : "Live") + (e.tableView ? " Table" : " Summary"), e.menuSub, true, null, null));
@@ -1351,8 +1360,12 @@ public final class DeskLayout {
                     return new Hit("frame", f, null, m);
                 }
                 double[] r = ds.frameRect(m, f);
-                hx = a[0] + (fx - r[0]) / (r[1] - r[0]) * (a[1] - a[0]);
-                hs = a[3] - (fy - r[2]) / (r[3] - r[2]) * (a[3] - a[2]);
+                double k = Math.min(r[1] - r[0], r[3] - r[2]); // the tab is drawn at one scale, from the frame's top left
+                hx = a[0] + (fx - r[0]) * (a[1] - a[0]) / k;
+                hs = a[3] - (fy - r[2]) * (a[3] - a[2]) / k;
+                if (hx > a[1] || hs < a[2]) {
+                    return new Hit("none", 0, null, 0);
+                }
             }
             Hit h = tree.hit(hx, hs);
             return h != null ? h : new Hit("none", 0, null, 0);

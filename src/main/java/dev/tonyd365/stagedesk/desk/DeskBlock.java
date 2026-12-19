@@ -639,6 +639,11 @@ public class DeskBlock extends BaseEntityBlock {
                 }
             }
             case "grid" -> {
+                if (h.index() >= 1000) {
+                    e.g5b.touchCell(h.index() % 1000, h.index() / 1000);
+                    break;
+                }
+                e.g5b.clearCells();
                 // tap selects; holding right-click across tiles drags a range
                 Long dt = player == null ? null : DRAG_T.get(player.getUUID());
                 long now = be.getLevel() == null ? 0 : be.getLevel().getGameTime();

@@ -6,15 +6,19 @@ Eos gap batch 5b (builds on batch 5a): multicell fixtures, frames, Magic Sheet l
 
 ### New
 - **Multicell fixtures:** `5 Cells 4`, cells `5.1`, `5.1 Thru 5.4`, `5.` (every cell), `5.0` (master); cell intensity as a percent of the master, cell colors, one address block per cell, saved with the show.
-- **Frames:** each monitor splits into up to four frames (six layouts) with their own tabs; Lock Frame and Open New Tabs In This Frame belong to a frame; saved with the show.
+- **Frames:** each monitor splits into up to 16 frames with their own tabs; Lock Frame and Open New Tabs In This Frame belong to a frame; saved with the show.
 - **Magic Sheet editor:** `Line`, `Box` (behind the other objects), `Array`, `Align`.
 - **Augment3d (Tab 38):** a 3D view of the rig on the desk screen with orbit and zoom, tap a fixture to select its channel, tap or drag the floor to aim selected moving lights, staged aim previewed in orange; Patch **Augment3d** sub-tab with `Position` and `Orientation` per channel.
 
-### Not done in batch 5b
-- Multicell: cell values are not recorded into cues; Group Cells, Minus Cells, Convert to Cell, Edit Multicell and the Flexi multicell-off view.
-- Frames: up to four frames in fixed layouts (Eos has up to 16 you resize); frames are drawn squeezed, not re-laid out.
-- Magic Sheet: no free (pixel) positions, groups or background picture; objects stay on the cell grid.
-- Augment3d: no scenic models, MVR / GDTF, tethering or view modes; orientation pitch and roll are stored but the aim uses yaw only.
+### Finished later in batch 5b
+- **Multicell:** cell values are recorded into cues (and track), palettes, presets and groups; `Group Cells`, `Minus Cells`, `Convert to Cell`, `Edit Multicell` (DMX offset, own level) and Flexichannel **Cells Off / Masters Off**; Live shows a tile per cell.
+- **Frames:** up to 16 frames, 9 and 16 frame layouts, **Split Frame**, **Merge Frame** and **Edge In / Out** resize rows in the tab tools menu; frames are drawn at one scale (no squeezing); own layouts are saved.
+- **Magic Sheet:** `Obj Position x / y` (free positions for objects and channels), `Obj Group` (objects move together) and `Background n` (a .png from config/stagedesk/magicsheets behind the objects, saved by name).
+- **Augment3d:** aiming and the drawing use the fixture's yaw, pitch and roll.
+
+### Still not in Eos terms
+- Augment3d: no scenic models, MVR / GDTF, tethering or view modes (the Minecraft world is the scene).
+- Magic Sheet: no per-object pixel sizes; the background is drawn in quarter-cell blocks.
 
 ---
 

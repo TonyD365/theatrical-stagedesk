@@ -15,9 +15,12 @@ import net.minecraft.nbt.ListTag;
  */
 public final class Gap5b {
     private final DeskEngine e;
+    /** Magic Sheet free positions, object groups and background pictures. */
+    public final SheetFree sheet;
 
     Gap5b(DeskEngine e) {
         this.e = e;
+        this.sheet = new SheetFree(e);
     }
 
     private static final int NP = DeskEngine.NP;
@@ -27,12 +30,18 @@ public final class Gap5b {
         Arrays.fill(cells, 0);
         cellV.clear();
         cellSel.clear();
+        Arrays.fill(cellOff, null);
+        Arrays.fill(unm, 0);
+        palCells.clear();
+        grpCells.clear();
+        flexiCells = 0;
         patchSub = 0;
         camYaw = 35;
         camPitch = 35;
         camZoom = 1;
         Arrays.fill(world, null);
         Arrays.fill(ov, null);
+        sheet.reset();
     }
 
     // ---- Multicell ----
@@ -44,7 +53,7 @@ public final class Gap5b {
      * -1 = not set (the cell follows the channel). */
     private final TreeMap<Integer, float[][]> cellV = new TreeMap<>();
     /** The cells selected, as channel * 100 + cell. They count while the channel selection is the one they were chosen with. */
-    private final TreeSet<Integer> cellSel = new TreeSet<>();
+    private final java.util.concurrent.ConcurrentSkipListSet<Integer> cellSel = new java.util.concurrent.ConcurrentSkipListSet<>();
     private int[] cellSelFor = new int[0];
     /** The cell {@link DeskEngine#dmxAll} is writing (0: none). */
     int curCell;
@@ -60,7 +69,7 @@ public final class Gap5b {
 
     /** DMX footprint of channel ch: its type's slots, once per cell. */
     public int footprint(int ch) {
-        return e.fixtureOwn(ch).slots().length * Math.max(1, cells[ch]);
+        return span(ch);
     }
 
     private float[][] vals(int ch, boolean make) {
@@ -84,7 +93,11 @@ public final class Gap5b {
     /** The intensity of a cell as a percent of its master (full unless set). */
     public float cellInt(int ch, int cell) {
         float[][] v = vals(ch, false);
-        return v == null || cell < 1 || cell > v.length || v[cell - 1][NP] < 0 ? 100 : v[cell - 1][NP];
+        if (v != null && cell >= 1 && cell <= v.length && v[cell - 1][NP] >= 0) {
+            return v[cell - 1][NP];
+        }
+        float p = play(ch, cell, 0);
+        return p >= 0 ? p : 100;
     }
 
     /** What a cell sends for parameter q: its own value, or the channel's. */
@@ -92,6 +105,12 @@ public final class Gap5b {
         float[][] v = vals(ch, false);
         if (cellOwned(q) && q != DeskEngine.INT && v != null && cell >= 1 && cell <= v.length && v[cell - 1][q] >= 0) {
             return v[cell - 1][q];
+        }
+        if (cellOwned(q) && q != DeskEngine.INT) {
+            float p = play(ch, cell, slotOf(q));
+            if (p >= 0) {
+                return p;
+            }
         }
         return e.paramLive(ch, q);
     }
@@ -105,7 +124,7 @@ public final class Gap5b {
     }
 
     /** Cell values of the channels go back to following the channel ({@code null}: all). */
-    void releaseCells(int[] chans) {
+    public void releaseCells(int[] chans) {
         if (chans == null) {
             cellV.clear();
             return;
@@ -117,6 +136,8 @@ public final class Gap5b {
 
     void resetChannel(int ch) {
         cells[ch] = 0;
+        cellOff[ch] = null;
+        unm[ch] = 0;
         cellV.remove(ch);
     }
 
@@ -204,6 +225,27 @@ public final class Gap5b {
         if (t.isEmpty()) {
             return false;
         }
+        if (t.get(0).startsWith("MS") && sheet.command(t)) {
+            return true;
+        }
+        if (t.contains("MINUSCELLS")) {
+            t = minusCells(t);
+            if (t.isEmpty()) {
+                return true;
+            }
+        }
+        if (t.contains("GRPCELLS")) {
+            return groupCells(t);
+        }
+        if (t.contains("EDITMC")) {
+            return editMulti(t);
+        }
+        if (t.contains("CONVERT")) {
+            return convert(t);
+        }
+        if (selectGroupCells(t)) {
+            return true;
+        }
         int ci = t.indexOf("CELLK");
         if (ci > 0 || ci == 0 && t.size() <= 2) {
             return createCells(t, ci);
@@ -222,6 +264,23 @@ public final class Gap5b {
             }
         }
         return false;
+    }
+
+    /** Minus Cells after a channel number means its master only (5 Minus Cells = 5.0). */
+    private List<String> minusCells(List<String> t) {
+        List<String> r = new ArrayList<>();
+        for (String s : t) {
+            if (s.equals("MINUSCELLS") && !r.isEmpty() && DeskEngine.isNumber(r.get(r.size() - 1)) && r.get(r.size() - 1).indexOf('.') < 0) {
+                r.set(r.size() - 1, r.get(r.size() - 1) + ".0");
+            } else if (!s.equals("MINUSCELLS")) {
+                r.add(s);
+            }
+        }
+        if (r.isEmpty() && e.selection.length > 0) {
+            cellSel.clear();
+            e.message = "Master only: Chan " + DeskEngine.channelRange(e.selection);
+        }
+        return r.isEmpty() ? List.of() : r;
     }
 
     private static boolean hasDecimal(List<String> t) {
@@ -249,6 +308,8 @@ public final class Gap5b {
         for (int ch : sel) {
             cells[ch] = n;
             cellV.remove(ch);
+            cellOff[ch] = null;
+            unm[ch] = 0;
         }
         e.selection = sel;
         cellSel.clear();
@@ -388,6 +449,424 @@ public final class Gap5b {
         return true;
     }
 
+    // ---- Multicell in cues, palettes, groups; cell layout ----
+
+    private static int slotOf(int q) {
+        return q == DeskEngine.INT ? 0 : q == DeskEngine.RED ? 1 : q == DeskEngine.GREEN ? 2 : 3;
+    }
+
+    private static final int[] OWNED = {DeskEngine.INT, DeskEngine.RED, DeskEngine.GREEN, DeskEngine.BLUE};
+    /** DMX offsets of the cells from the channel's address (null: one type's footprint apart), see {@code Edit Multicell}. */
+    private final int[][] cellOff = new int[CH][];
+    /** Bit k - 1 set: cell k is not mastered (its intensity is absolute, not a percent of the master). */
+    private final int[] unm = new int[CH];
+    /** Palette and preset cell data: "kind n" -> channel * 100 + cell -> {intensity, red, green, blue}. */
+    private final TreeMap<String, TreeMap<Integer, float[]>> palCells = new TreeMap<>();
+    /** Cells recorded in a group: group -> channel * 100 + cell. */
+    private final TreeMap<Integer, TreeSet<Integer>> grpCells = new TreeMap<>();
+    /** Flexichannel multicell mode: 0 cells and masters, 1 Cells Off (masters only), 2 Masters Off (cells only). */
+    public int flexiCells;
+
+    /** The address of cell k (1 up) of channel ch; 0 when unpatched. */
+    public int cellAddr(int ch, int k) {
+        if (e.patch[ch] < 1) {
+            return 0;
+        }
+        int len = e.fixtureOwn(ch).slots().length;
+        return e.patch[ch] + (cellOff[ch] != null && k <= cellOff[ch].length ? cellOff[ch][k - 1] : (k - 1) * len);
+    }
+
+    public boolean mastered(int ch, int k) {
+        return (unm[ch] >> (k - 1) & 1) == 0;
+    }
+
+    private int span(int ch) {
+        int len = e.fixtureOwn(ch).slots().length;
+        if (cellOff[ch] == null) {
+            return len * Math.max(1, cells[ch]);
+        }
+        int m = 0;
+        for (int o : cellOff[ch]) {
+            m = Math.max(m, o);
+        }
+        return m + len;
+    }
+
+    /** What the cues hold for a cell at the playing cue (tracked back through the list); -1 when none does. */
+    private float play(int ch, int cell, int slot) {
+        TreeMap<Integer, DeskEngine.Cue> cs = e.viewCues();
+        int cur = e.viewCurrent();
+        if (cs == null || cur < 0) {
+            return -1;
+        }
+        for (Integer k = cs.floorKey(cur); k != null; k = cs.lowerKey(k)) {
+            float[] v = cs.get(k).cells.get(ch * 100 + cell);
+            if (v != null && v[slot] >= 0) {
+                return v[slot];
+            }
+        }
+        return -1;
+    }
+
+    /** Record and Update of a cue: the manual cell values go into it (later cues track them). */
+    void recordCue(DeskEngine.Cue c) {
+        cellV.forEach((ch, rows) -> {
+            if (cells[ch] < 1) {
+                return;
+            }
+            for (int k = 1; k <= rows.length; k++) {
+                float[] r = rows[k - 1];
+                float[] v = c.cells.get(ch * 100 + k);
+                boolean any = false;
+                for (int q : OWNED) {
+                    float x = r[q == DeskEngine.INT ? NP : q];
+                    if (x >= 0) {
+                        if (v == null) {
+                            v = new float[] {-1, -1, -1, -1};
+                        }
+                        v[slotOf(q)] = x;
+                        any = true;
+                    }
+                }
+                if (any) {
+                    c.cells.put(ch * 100 + k, v);
+                }
+            }
+        });
+    }
+
+    void saveCue(CompoundTag t, DeskEngine.Cue q) {
+        if (q.cells.isEmpty()) {
+            return;
+        }
+        int[] a = new int[q.cells.size() * 5];
+        int i = 0;
+        for (var en : q.cells.entrySet()) {
+            a[i++] = en.getKey();
+            for (float f : en.getValue()) {
+                a[i++] = Math.round(f * 100);
+            }
+        }
+        t.putIntArray("cells5b", a);
+    }
+
+    void loadCue(CompoundTag t, DeskEngine.Cue q) {
+        int[] a = t.getIntArray("cells5b");
+        for (int i = 0; i + 4 < a.length; i += 5) {
+            q.cells.put(a[i], new float[] {a[i + 1] / 100F, a[i + 2] / 100F, a[i + 3] / 100F, a[i + 4] / 100F});
+        }
+    }
+
+    /** A palette or preset is recorded: the manual cell values of its parameters go into it. */
+    void recordPalCells(int kind, int n, boolean selective, boolean update) {
+        String key = DeskEngine.PAL_KINDS[kind] + " " + n;
+        TreeMap<Integer, float[]> m = selective || update ? palCells.get(key) : null;
+        if (m == null) {
+            m = new TreeMap<>();
+        }
+        boolean[] take = new boolean[4];
+        for (int q : DeskEngine.PAL_PARAMS[kind]) {
+            if (DeskEngine.PAL_PARAMS[kind] != null && cellOwned(q)) {
+                take[slotOf(q)] = true;
+            }
+        }
+        for (var en : cellV.entrySet()) {
+            int ch = en.getKey();
+            for (int k = 1; k <= en.getValue().length && cells[ch] >= k; k++) {
+                float[] r = en.getValue()[k - 1];
+                float[] v = m.get(ch * 100 + k);
+                if (update && v == null) {
+                    continue;
+                }
+                for (int q : OWNED) {
+                    float x = r[q == DeskEngine.INT ? NP : q];
+                    if (x >= 0 && take[slotOf(q)]) {
+                        if (v == null) {
+                            v = new float[] {-1, -1, -1, -1};
+                        }
+                        v[slotOf(q)] = x;
+                    }
+                }
+                if (v != null) {
+                    m.put(ch * 100 + k, v);
+                }
+            }
+        }
+        if (m.isEmpty()) {
+            palCells.remove(key);
+        } else {
+            palCells.put(key, m);
+        }
+    }
+
+    /** True while cells of ch are selected and q is a parameter the cells have: the cells take it, the master leaves it. */
+    boolean skipOwned(int ch, int q) {
+        if (!cellOwned(q)) {
+            return false;
+        }
+        for (int[] c : activeCells()) {
+            if (c[0] == ch) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** A palette is recalled: onto selected cells it sets their intensity / colour; onto whole channels it hands every cell back to the channel. */
+    void recallPalCells(int kind, int n, int[] v) {
+        TreeMap<Integer, float[]> m = palCells.get(DeskEngine.PAL_KINDS[kind] + " " + n);
+        List<int[]> act = activeCells();
+        int[] params = DeskEngine.PAL_PARAMS[kind];
+        if (!act.isEmpty()) {
+            for (int[] c : act) {
+                float[] ent = m == null ? null : m.get(c[0] * 100 + c[1]);
+                for (int q : params) {
+                    if (!cellOwned(q) || q != DeskEngine.INT && !e.fixtureOwn(c[0]).has(q)) {
+                        continue;
+                    }
+                    float x = ent != null && ent[slotOf(q)] >= 0 ? ent[slotOf(q)] : v[DeskEngine.palSlot(c[0], q)];
+                    if (x >= 0) {
+                        setCell(c[0], c[1], q, x);
+                    }
+                }
+            }
+            return;
+        }
+        for (int ch : e.selection) {
+            if (cells[ch] < 1) {
+                continue;
+            }
+            float[][] rows = vals(ch, false);
+            for (int q : params) {
+                if (rows != null && cellOwned(q) && v[DeskEngine.palSlot(ch, q)] >= 0) {
+                    for (float[] r : rows) {
+                        r[q == DeskEngine.INT ? NP : q] = -1; // the cells follow the channel again
+                    }
+                }
+            }
+            for (int k = 1; m != null && k <= cells[ch]; k++) {
+                float[] ent = m.get(ch * 100 + k);
+                if (ent != null) {
+                    for (int q : params) {
+                        if (cellOwned(q) && ent[slotOf(q)] >= 0) {
+                            setCell(ch, k, q, ent[slotOf(q)]);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** Channels of the selected cells. */
+    int[] activeCellChans() {
+        return activeCells().stream().mapToInt(c -> c[0]).distinct().toArray();
+    }
+
+    /** A group is recorded: the selected cells go with it. */
+    void recordGroupCells(int g) {
+        List<int[]> act = activeCells();
+        if (act.isEmpty()) {
+            grpCells.remove(g);
+            return;
+        }
+        TreeSet<Integer> s = new TreeSet<>();
+        for (int[] c : act) {
+            s.add(c[0] * 100 + c[1]);
+        }
+        grpCells.put(g, s);
+    }
+
+    /** {@code Group n}: selects the group, and the cells it was recorded with. */
+    private boolean selectGroupCells(List<String> t) {
+        if (t.size() != 2 || !t.get(0).equals("GROUP") || !DeskEngine.isNumber(t.get(1))) {
+            return false;
+        }
+        int g = (int) DeskEngine.number(t, 1);
+        TreeSet<Integer> s = grpCells.get(g);
+        int[] chs = e.groups.get(g);
+        if (s == null || chs == null) {
+            return false;
+        }
+        e.selection = chs.clone();
+        cellSelFor = e.selection;
+        cellSel.clear();
+        cellSel.addAll(s);
+        e.message = "Group " + g + ": cells " + cellText(activeCells());
+        return true;
+    }
+
+    /** {@code [chans] Group Cells}: the cells of the fixtures only, as a selection. */
+    private boolean groupCells(List<String> t) {
+        int i = t.indexOf("GRPCELLS");
+        int[] sel = i > 0 ? e.parseSelection(new ArrayList<>(t.subList(0, i))) : e.selection;
+        int n = 0;
+        TreeSet<Integer> s = new TreeSet<>();
+        for (int ch : sel) {
+            for (int k = 1; k <= cells[ch]; k++) {
+                s.add(ch * 100 + k);
+                n++;
+            }
+        }
+        if (n == 0) {
+            throw new IllegalArgumentException("none of those channels has cells");
+        }
+        e.selection = sel;
+        cellSelFor = sel;
+        cellSel.clear();
+        cellSel.addAll(s);
+        e.message = "Cells only: " + n + " cell" + (n == 1 ? "" : "s") + " of " + DeskEngine.channelRange(sel);
+        return true;
+    }
+
+    /** {@code [chans] Edit Multicell cell / offset / mastered}: the DMX offset of a cell from the channel's address and whether the master's
+     * intensity is over it; {@code Edit Multicell 0} puts the standard layout back; alone it lists the layout. */
+    private boolean editMulti(List<String> t) {
+        int i = t.indexOf("EDITMC");
+        int[] sel = i > 0 ? e.parseSelection(new ArrayList<>(t.subList(0, i))) : e.selection;
+        List<Integer> a = new ArrayList<>();
+        for (int j = i + 1; j < t.size(); j++) {
+            if (DeskEngine.isNumber(t.get(j))) {
+                a.add((int) DeskEngine.number(t, j));
+            }
+        }
+        if (sel.length == 0) {
+            throw new IllegalArgumentException("select a multicell channel first");
+        }
+        for (int ch : sel) {
+            if (cells[ch] < 1) {
+                throw new IllegalArgumentException("Chan " + (ch + 1) + " has no cells (Chan Cells n)");
+            }
+        }
+        int len = e.fixtureOwn(sel[0]).slots().length;
+        if (a.isEmpty()) {
+            StringBuilder sb = new StringBuilder("Chan " + (sel[0] + 1) + ":");
+            for (int k = 1; k <= cells[sel[0]]; k++) {
+                int off = cellOff[sel[0]] != null && k <= cellOff[sel[0]].length ? cellOff[sel[0]][k - 1] : (k - 1) * len;
+                sb.append(' ').append(k).append('@').append(off).append(mastered(sel[0], k) ? "" : " (own level)");
+                if (sb.length() > 70) {
+                    sb.append(" ...");
+                    break;
+                }
+            }
+            e.message = sb.toString();
+            return true;
+        }
+        if (a.size() == 1 && a.get(0) == 0) {
+            for (int ch : sel) {
+                cellOff[ch] = null;
+                unm[ch] = 0;
+            }
+            e.message = "Chan " + DeskEngine.channelRange(sel) + ": standard cell layout";
+            return true;
+        }
+        int cell = a.get(0), off = a.size() > 1 ? a.get(1) : -1, mast = a.size() > 2 ? a.get(2) : 1;
+        for (int ch : sel) {
+            if (cell < 1 || cell > cells[ch]) {
+                throw new IllegalArgumentException("Chan " + (ch + 1) + " has cells 1-" + cells[ch]);
+            }
+            if (off >= 0) {
+                if (off > 511) {
+                    throw new IllegalArgumentException("offset 0-511");
+                }
+                if (cellOff[ch] == null) {
+                    cellOff[ch] = new int[cells[ch]];
+                    for (int k = 0; k < cells[ch]; k++) {
+                        cellOff[ch][k] = k * len;
+                    }
+                }
+                cellOff[ch][cell - 1] = off;
+            }
+            unm[ch] = mast == 0 ? unm[ch] | 1 << cell - 1 : unm[ch] & ~(1 << cell - 1);
+        }
+        e.message = "Chan " + DeskEngine.channelRange(sel) + " cell " + cell + (off >= 0 ? " at offset " + off : "") + (mast == 0 ? ", own level" : ", mastered");
+        return true;
+    }
+
+    /** {@code a Thru b Convert to Cell}: the channels become the cells of the first (each keeps its address as the cell's offset). */
+    private boolean convert(List<String> t) {
+        int i = t.indexOf("CONVERT");
+        int[] sel = i > 0 ? e.parseSelection(new ArrayList<>(t.subList(0, i))) : e.selection;
+        if (sel.length < 2 || sel.length > MAX_CELLS) {
+            throw new IllegalArgumentException("select 2 - " + MAX_CELLS + " channels of the same type");
+        }
+        int first = sel[0];
+        for (int ch : sel) {
+            if (e.patch[ch] < 1 || e.type[ch] != e.type[first] || cells[ch] > 0) {
+                throw new IllegalArgumentException("Chan " + (ch + 1) + " must be patched, of the same type and not multicell");
+            }
+            if (e.patch[ch] < e.patch[first] || e.patch[ch] - e.patch[first] > 511) {
+                throw new IllegalArgumentException("the first channel must have the lowest address");
+            }
+        }
+        int[] off = new int[sel.length];
+        for (int k = 0; k < sel.length; k++) {
+            off[k] = e.patch[sel[k]] - e.patch[first];
+        }
+        for (int k = 1; k < sel.length; k++) {
+            e.resetChannelPatch(sel[k]);
+        }
+        cells[first] = sel.length;
+        cellV.remove(first);
+        cellOff[first] = off;
+        unm[first] = 0;
+        e.selection = new int[] {first};
+        cellSel.clear();
+        e.message = "Chan " + DeskEngine.channelRange(sel) + " converted: Chan " + (first + 1) + " has " + sel.length + " cells";
+        return true;
+    }
+
+    /** The tiles of the Live summary: the channels, the cells of multicell fixtures after their master (as ch + 1000 * cell). */
+    public int[] tiles() {
+        int[] base = e.flexiChans();
+        if (flexiCells == 0 && Arrays.stream(cells).allMatch(c -> c == 0) || e.tableView) {
+            return base;
+        }
+        List<Integer> r = new ArrayList<>();
+        for (int ch : base) {
+            if (cells[ch] < 1) {
+                r.add(ch);
+                continue;
+            }
+            if (flexiCells != 2) {
+                r.add(ch);
+            }
+            if (flexiCells != 1) {
+                for (int k = 1; k <= cells[ch]; k++) {
+                    r.add(ch + 1000 * k);
+                }
+            }
+        }
+        return r.stream().mapToInt(Integer::intValue).toArray();
+    }
+
+    /** The channel selection is a whole-channel one again. */
+    public void clearCells() {
+        cellSel.clear();
+    }
+
+    /** A tile of a cell was tapped: that cell is selected (with its channel). */
+    public void touchCell(int ch, int cell) {
+        e.selection = new int[] {ch};
+        cellSelFor = e.selection;
+        cellSel.clear();
+        cellSel.add(ch * 100 + cell);
+        e.message = "Chan " + (ch + 1) + "." + cell;
+    }
+
+    public boolean cellSelected(int ch, int cell) {
+        return activeCells().stream().anyMatch(c -> c[0] == ch && c[1] == cell);
+    }
+
+    /** The value shown on a cell's tile: its level (percent of the master's output) and colour 0xRRGGBB, or -1 without colour. */
+    public int[] cellShow(int ch, int cell) {
+        int lv = Math.round(e.output(ch) * (mastered(ch, cell) ? 1 : 0) * cellInt(ch, cell) / 100F + (mastered(ch, cell) ? 0 : cellInt(ch, cell)));
+        int col = -1;
+        if (e.fixtureOwn(ch).has(DeskEngine.RED)) {
+            col = Math.round(cellParam(ch, cell, DeskEngine.RED) * 2.55F) << 16 | Math.round(cellParam(ch, cell, DeskEngine.GREEN) * 2.55F) << 8 | Math.round(cellParam(ch, cell, DeskEngine.BLUE) * 2.55F);
+        }
+        return new int[] {lv, col};
+    }
+
     // ---- Save / load ----
 
     void save(CompoundTag tag) {
@@ -421,7 +900,39 @@ public final class Gap5b {
         g.putInt("camPitch", Math.round(camPitch));
         g.putInt("camZoom", Math.round(camZoom * 100));
         g.putInt("patchSub", patchSub);
+        g.putInt("flexiCells", flexiCells);
+        List<Integer> lay = new ArrayList<>();
+        for (int i = 0; i < CH; i++) {
+            if (cells[i] > 0 && (cellOff[i] != null || unm[i] != 0)) {
+                lay.add(i);
+                lay.add(unm[i]);
+                lay.add(cellOff[i] == null ? -1 : cellOff[i].length);
+                if (cellOff[i] != null) {
+                    for (int o : cellOff[i]) {
+                        lay.add(o);
+                    }
+                }
+            }
+        }
+        g.putIntArray("layout", lay.stream().mapToInt(Integer::intValue).toArray());
+        CompoundTag pc = new CompoundTag();
+        palCells.forEach((k, m) -> {
+            int[] a = new int[m.size() * 5];
+            int i = 0;
+            for (var en : m.entrySet()) {
+                a[i++] = en.getKey();
+                for (float f : en.getValue()) {
+                    a[i++] = Math.round(f * 100);
+                }
+            }
+            pc.putIntArray(k, a);
+        });
+        g.put("palCells", pc);
+        CompoundTag gc = new CompoundTag();
+        grpCells.forEach((k, m) -> gc.putIntArray(Integer.toString(k), m.stream().mapToInt(Integer::intValue).toArray()));
+        g.put("grpCells", gc);
         saveAug(g);
+        sheet.save(g);
         tag.put("gap5b", g);
     }
 
@@ -452,12 +963,48 @@ public final class Gap5b {
         camPitch = g.contains("camPitch") ? g.getInt("camPitch") : 35;
         camZoom = g.contains("camZoom") ? g.getInt("camZoom") / 100F : 1;
         patchSub = g.getInt("patchSub");
+        flexiCells = g.getInt("flexiCells");
+        int[] lay = g.getIntArray("layout");
+        for (int i = 0; i + 2 < lay.length; ) {
+            int ch = lay[i], n = lay[i + 2];
+            if (ch >= 0 && ch < CH) {
+                unm[ch] = lay[i + 1];
+                if (n >= 0 && i + 3 + n <= lay.length) {
+                    cellOff[ch] = Arrays.copyOfRange(lay, i + 3, i + 3 + n);
+                }
+            }
+            i += 3 + Math.max(0, n);
+        }
+        CompoundTag pc = g.getCompound("palCells");
+        for (String k : pc.getAllKeys()) {
+            int[] a = pc.getIntArray(k);
+            TreeMap<Integer, float[]> m = new TreeMap<>();
+            for (int i = 0; i + 4 < a.length; i += 5) {
+                m.put(a[i], new float[] {a[i + 1] / 100F, a[i + 2] / 100F, a[i + 3] / 100F, a[i + 4] / 100F});
+            }
+            palCells.put(k, m);
+        }
+        CompoundTag gc = g.getCompound("grpCells");
+        for (String k : gc.getAllKeys()) {
+            TreeSet<Integer> ts = new TreeSet<>();
+            for (int v : gc.getIntArray(k)) {
+                ts.add(v);
+            }
+            grpCells.put(Integer.parseInt(k), ts);
+        }
         loadAug(g);
+        sheet.load(g);
     }
 
     // ---- Keys ----
 
-    boolean key(String k) {
+    public boolean key(String k) {
+        if (k.equals("FLEXICELLS") || k.equals("MASTERSOFF")) {
+            int to = k.equals("FLEXICELLS") ? 1 : 2;
+            flexiCells = flexiCells == to ? 0 : to;
+            e.message = "Flexi: " + (flexiCells == 0 ? "cells and masters" : flexiCells == 1 ? "Cells Off (masters only)" : "Masters Off (cells only)");
+            return true;
+        }
         return a3dKey(k);
     }
 

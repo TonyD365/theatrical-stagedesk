@@ -938,6 +938,33 @@ public final class SelfTest {
                             en.sheetCell[100 + k] = base + 77 + k;
                         }
                         en.layoutEdit = true;
+                        try {
+                            // a picture behind the sheet, and an object at a free place
+                            java.nio.file.Path pics = java.nio.file.Files.createTempDirectory("sdpics");
+                            java.awt.image.BufferedImage bi = new java.awt.image.BufferedImage(120, 330, java.awt.image.BufferedImage.TYPE_INT_RGB);
+                            for (int py = 0; py < 330; py++) {
+                                for (int px = 0; px < 120; px++) {
+                                    bi.setRGB(px, py, ((px * 2) << 16) | (((py * 3 / 4) % 120 + 40) << 8) | (180 - px));
+                                }
+                            }
+                            javax.imageio.ImageIO.write(bi, "png", pics.resolve("plan.png").toFile());
+                            dev.tonyd365.stagedesk.desk.SheetFree.setPicDir(pics);
+                            for (String k : new String[] {"MSBG", "1", "ENTER"}) {
+                                en.key(k);
+                            }
+                            en.msPick = base + 18;
+                            en.key("MSPOS");
+                            for (char ch : "10.5".toCharArray()) {
+                                en.key(String.valueOf(ch));
+                            }
+                            en.key("SLASH");
+                            for (char ch : ((base / 15 + 2) + ".5").toCharArray()) {
+                                en.key(String.valueOf(ch));
+                            }
+                            en.key("ENTER");
+                        } catch (java.io.IOException | RuntimeException x) {
+                            log("ms-edit picture: " + x);
+                        }
                         en.msPick = base + 60;
                         en.displays.open(0, dev.tonyd365.stagedesk.desk.Displays.SHEET);
                         en.displays.scroll[0] = 31;

@@ -1028,6 +1028,11 @@ public final class Tabs {
             root.add(head); // Limited Expand Mode ([Shift] & [Displays]): the sheet alone, its controls hidden
         }
         Box grid = Box.at(0, 46, SHEET_TOP - vis * rh, SHEET_TOP).noClip().flags(Box.WHEEL);
+        String bgName = e.g5b.sheet.bg();
+        if (bgName != null) {
+            // the background picture, behind everything: its part in view
+            grid.add(Box.at(1, 45, SHEET_TOP - vis * rh, SHEET_TOP).noClip().paint("sheetBg", new Object[] {bgName, top, vis, pan, vcols, cw, rh}));
+        }
         for (int vr = 0; vr < vis; vr++) {
             int abs = top + vr;
             for (int col = pan; col < pan + vcols; col++) {
@@ -1040,9 +1045,29 @@ public final class Tabs {
                 int cover = e.msAnchorOf(cell, -1); // K2: a big object covers several cells; a tap on any of them is a tap on it
                 Hit h = e.layoutEdit ? new Hit("msedit", cell, null, m) : cover >= 0 ? new Hit("msobj", cover, null, m)
                         : ch < 0 ? new Hit("dlist", m, null, 0) : new Hit("grid", ch, Integer.toString(m), 0);
-                grid.add(Box.at(x, x + cw, t - rh, t).noClip().paint("sheetCell", new int[] {cell, ch, col}).hit(h));
+                grid.add(Box.at(x, x + cw, t - rh, t).noClip().paint("sheetCell", new int[] {cell, ch, col, e.g5b.sheet.hidden(cell) ? 1 : 0}).hit(h));
             }
         }
+        // objects and channels at free positions (tenths of a cell from the sheet's top left)
+        for (int a : e.g5b.sheet.freeObjects()) {
+            float[] p = e.g5b.sheet.pos(a);
+            double x = 1 + (p[0] - pan) * cw, t = SHEET_TOP - (p[1] - top) * rh;
+            if (p[0] < pan || p[0] >= pan + vcols || p[1] < top || p[1] >= top + vis) {
+                continue;
+            }
+            int cover = a;
+            Hit h = e.layoutEdit ? new Hit("msedit", a, null, m) : new Hit("msobj", cover, null, m);
+            grid.add(Box.at(x, x + cw, t - rh, t).noClip().paint("sheetCell", new int[] {a, -1, 0, 2}).hit(h));
+        }
+        e.g5b.sheet.freeChannels().forEach((fch, fp) -> {
+            double px = fp[0] / 10.0, py = fp[1] / 10.0;
+            if (px < pan || px >= pan + vcols || py < top || py >= top + vis) {
+                return;
+            }
+            double x = 1 + (px - pan) * cw, t = SHEET_TOP - (py - top) * rh;
+            Hit h = e.layoutEdit ? new Hit("msedit", e.sheetCell[fch], null, m) : new Hit("grid", fch, Integer.toString(m), 0);
+            grid.add(Box.at(x, x + cw, t - rh, t).noClip().paint("sheetCell", new int[] {e.sheetCell[fch], fch, 0, 2}).hit(h));
+        });
         root.add(grid);
         return root;
     }
@@ -1075,7 +1100,7 @@ public final class Tabs {
         Box root = rootBox(new Hit("none", 0, null, 0));
         root.add(Box.at(0, 46, CONTENT_S1 - 0.95, CONTENT_S1 + 0.05).noClip().paint("chanHead", null));
         Box grid = Box.at(0, 46, DeskLayout.gridBottom(e, m), GRID_TOP).noClip().flags(Box.WHEEL).hit(new Hit("dlist", m, null, 0));
-        int[] shown = e.flexiChans();
+        int[] shown = e.tableView ? e.flexiChans() : e.g5b.tiles();
         if (e.tableView) {
             for (DeskLayout.TItem t : DeskLayout.tableItems(e, m)) {
                 Box b = Box.at(t.x0(), t.x1(), t.s0(), t.s1()).noClip().paint("tvItem", t);
@@ -1096,7 +1121,7 @@ public final class Tabs {
                     }
                     int ch = shown[idx];
                     double x0 = DeskLayout.colX(e, m, col) + 0.05;
-                    boolean gap = idx > 0 && col > 0 && shown[idx - 1] != ch - 1;
+                    boolean gap = idx > 0 && col > 0 && ch < 1000 && shown[idx - 1] < 1000 && shown[idx - 1] != ch - 1;
                     grid.add(Box.at(x0, x0 + tw - 0.1, tops[row + 1] + 0.3, tops[row]).noClip().paint("chTile", new int[] {ch, gap ? 1 : 0})
                             .hit(new Hit("grid", ch, Integer.toString(m), 0)));
                 }

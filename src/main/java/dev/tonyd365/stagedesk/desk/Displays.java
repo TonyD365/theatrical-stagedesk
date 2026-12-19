@@ -193,6 +193,7 @@ public final class Displays {
         l = fsel[0];
         fsel[0] = fsel[1];
         fsel[1] = l;
+        java.util.Collections.swap(rects, 0, 1);
         Frame[] fr = frames[0];
         frames[0] = frames[1];
         frames[1] = fr;
@@ -439,16 +440,43 @@ public final class Displays {
 
     // ---- Frames (Eos: the workspace is split into frames, each with its own tabs; Lock Frame, Open New Tabs In This Frame) ----
 
-    public static final String[] LAYOUTS = {"1 Frame", "2 Columns", "2 Rows", "4 Frames", "3 Columns", "1 + 2 Frames"};
-    public static final int[] LAYOUT_N = {1, 2, 2, 4, 3, 3};
-    public static final int MAX_FRAMES = 4;
-    private static final double[][][] LAYOUT_RECTS = {
-        {{0, 1, 0, 1}},
-        {{0, .5, 0, 1}, {.5, 1, 0, 1}},
-        {{0, 1, 0, .5}, {0, 1, .5, 1}},
-        {{0, .5, 0, .5}, {.5, 1, 0, .5}, {0, .5, .5, 1}, {.5, 1, .5, 1}},
-        {{0, 1. / 3, 0, 1}, {1. / 3, 2. / 3, 0, 1}, {2. / 3, 1, 0, 1}},
-        {{0, .5, 0, 1}, {.5, 1, 0, .5}, {.5, 1, .5, 1}}};
+    public static final String[] LAYOUTS = {"1 Frame", "2 Columns", "2 Rows", "4 Frames", "3 Columns", "1 + 2 Frames", "9 Frames", "16 Frames"};
+    public static final int MAX_FRAMES = 16;
+
+    /** The frames of a preset layout as fractions of the area: x0, x1 from the left, y0, y1 from the top. */
+    private static List<double[]> preset(int l) {
+        List<double[]> r = new ArrayList<>();
+        switch (l) {
+            case 1 -> {
+                r.add(new double[] {0, .5, 0, 1});
+                r.add(new double[] {.5, 1, 0, 1});
+            }
+            case 2 -> {
+                r.add(new double[] {0, 1, 0, .5});
+                r.add(new double[] {0, 1, .5, 1});
+            }
+            case 3, 6, 7 -> {
+                int n = l == 3 ? 2 : l == 6 ? 3 : 4;
+                for (int y = 0; y < n; y++) {
+                    for (int x = 0; x < n; x++) {
+                        r.add(new double[] {(double) x / n, (double) (x + 1) / n, (double) y / n, (double) (y + 1) / n});
+                    }
+                }
+            }
+            case 4 -> {
+                for (int x = 0; x < 3; x++) {
+                    r.add(new double[] {x / 3., (x + 1) / 3., 0, 1});
+                }
+            }
+            case 5 -> {
+                r.add(new double[] {0, .5, 0, 1});
+                r.add(new double[] {.5, 1, 0, .5});
+                r.add(new double[] {.5, 1, .5, 1});
+            }
+            default -> r.add(new double[] {0, 1, 0, 1});
+        }
+        return r;
+    }
 
     /** The tabs of a frame that is not in focus (the focused frame's live in {@link #tabs}, {@link #active}, {@link #scroll}, {@link #locked}). */
     public static final class Frame {
@@ -457,20 +485,31 @@ public final class Displays {
         public boolean locked;
     }
 
-    /** The frame layout of each monitor (index in {@link #LAYOUTS}), the frame in focus and the data of the others. */
+    /** The frame layout of each monitor (index in {@link #LAYOUTS}, -1 once frames were split, merged or resized), the frame in focus and the data of the others. */
     public final int[] layout = new int[MONITORS];
+    private final List<List<double[]>> rects = new ArrayList<>();
+
+    {
+        for (int m = 0; m < MONITORS; m++) {
+            rects.add(preset(0));
+        }
+    }
+
+    public String layoutName(int m) {
+        return layout[m] >= 0 ? LAYOUTS[layout[m]] : frameCount(m) + " Frames (own layout)";
+    }
     public final int[] fsel = new int[MONITORS];
     private final Frame[][] frames = new Frame[MONITORS][MAX_FRAMES];
     /** Open New Tabs In This Frame: the frame of monitor {@link #newTabsMon}. */
     public int newTabsFrame;
 
     public int frameCount(int m) {
-        return LAYOUT_N[layout[m]];
+        return rects.get(m).size();
     }
 
     /** Frame f of monitor m as fractions of the content area: x0, x1 from the left, y0, y1 from the top. */
     public double[] frameRect(int m, int f) {
-        return LAYOUT_RECTS[layout[m]][Math.max(0, Math.min(frameCount(m) - 1, f))];
+        return rects.get(m).get(Math.max(0, Math.min(frameCount(m) - 1, f)));
     }
 
     /** The frame under (fx, fy), fractions of the content area from the left and from the top. */
@@ -561,6 +600,7 @@ public final class Displays {
         int old = frameCount(m);
         store(m);
         layout[m] = l;
+        rects.set(m, preset(l));
         int n = frameCount(m);
         int f = fsel[m];
         if (n < old) {
@@ -592,11 +632,119 @@ public final class Displays {
     }
 
     public void cycleLayout(int m) {
-        setLayout(m, (layout[m] + 1) % LAYOUTS.length);
+        setLayout(m, (Math.max(0, layout[m]) + 1) % LAYOUTS.length);
+    }
+
+    private static boolean same(double a, double b) {
+        return Math.abs(a - b) < 1e-4;
+    }
+
+    /** Split tool: the focused frame becomes two (side by side, or one above the other); the new frame shows the Displays browser. */
+    public boolean splitFrame(int m, boolean columns) {
+        int n = frameCount(m);
+        if (n >= MAX_FRAMES) {
+            return false;
+        }
+        store(m);
+        int f = fsel[m];
+        double[] r = rects.get(m).get(f);
+        double[] a, b;
+        if (columns) {
+            double mid = (r[0] + r[1]) / 2;
+            a = new double[] {r[0], mid, r[2], r[3]};
+            b = new double[] {mid, r[1], r[2], r[3]};
+        } else {
+            double mid = (r[2] + r[3]) / 2;
+            a = new double[] {r[0], r[1], r[2], mid};
+            b = new double[] {r[0], r[1], mid, r[3]};
+        }
+        rects.get(m).set(f, a);
+        rects.get(m).add(b);
+        Frame fr = new Frame();
+        fr.tabs.add(BROWSER);
+        frames[m][n] = fr;
+        layout[m] = -1;
+        fetch(m, f);
+        return true;
+    }
+
+    /** Merge tool: the focused frame and a neighbour that shares a whole edge with it become one (the tabs of both stay). */
+    public boolean mergeFrame(int m) {
+        store(m);
+        int f = fsel[m];
+        double[] r = rects.get(m).get(f);
+        int g = -1;
+        for (int i = 0; i < frameCount(m) && g < 0; i++) {
+            double[] o = rects.get(m).get(i);
+            boolean row = same(o[2], r[2]) && same(o[3], r[3]) && (same(o[0], r[1]) || same(o[1], r[0]));
+            boolean col = same(o[0], r[0]) && same(o[1], r[1]) && (same(o[2], r[3]) || same(o[3], r[2]));
+            if (i != f && (row || col)) {
+                g = i;
+            }
+        }
+        if (g < 0) {
+            return false;
+        }
+        int keep = Math.min(f, g), gone = Math.max(f, g);
+        double[] a = rects.get(m).get(keep), b = rects.get(m).get(gone);
+        rects.get(m).set(keep, new double[] {Math.min(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.max(a[3], b[3])});
+        Frame fk = frames[m][keep], fg = frames[m][gone];
+        if (fk != null && fg != null) {
+            for (int t : fg.tabs) {
+                if (t != BROWSER && !fk.tabs.contains(t) && fk.tabs.size() < MAX_TABS) {
+                    fk.tabs.add(t);
+                }
+            }
+        }
+        int n = frameCount(m);
+        for (int i = gone; i < n - 1; i++) {
+            frames[m][i] = frames[m][i + 1];
+        }
+        frames[m][n - 1] = null;
+        rects.get(m).remove(gone);
+        int nf = fsel[m] == gone ? keep : fsel[m] > gone ? fsel[m] - 1 : fsel[m];
+        newTabsFrame = newTabsFrame == gone ? keep : newTabsFrame > gone ? newTabsFrame - 1 : newTabsFrame;
+        layout[m] = -1;
+        fetch(m, nf);
+        return true;
+    }
+
+    /** Resize tool: moves an edge of the focused frame (dir 0 left, 1 right, 2 top, 3 bottom) by delta of the area; every frame on that edge moves with it. */
+    public boolean resizeFrame(int m, int dir, double delta) {
+        double[] r = rects.get(m).get(fsel[m]);
+        double edge = r[dir];
+        if (dir == 0 && same(edge, 0) || dir == 1 && same(edge, 1) || dir == 2 && same(edge, 0) || dir == 3 && same(edge, 1)) {
+            return false; // the edge of the area
+        }
+        int lo = dir < 2 ? 0 : 2, hi = lo + 1;
+        List<double[]> moved = new ArrayList<>();
+        for (double[] o : rects.get(m)) {
+            if (same(o[lo], edge) || same(o[hi], edge)) {
+                moved.add(o);
+            }
+        }
+        for (double[] o : moved) {
+            double nl = same(o[lo], edge) ? o[lo] + delta : o[lo], nh = same(o[hi], edge) ? o[hi] + delta : o[hi];
+            if (nh - nl < 0.1) {
+                return false;
+            }
+        }
+        for (double[] o : moved) {
+            if (same(o[lo], edge)) {
+                o[lo] += delta;
+            } else {
+                o[hi] += delta;
+            }
+        }
+        layout[m] = -1;
+        return true;
     }
 
     private void clearFrames() {
         java.util.Arrays.fill(layout, 0);
+        for (int m = 0; m < MONITORS; m++) {
+            rects.set(m, preset(0));
+        }
         java.util.Arrays.fill(fsel, 0);
         for (Frame[] fr : frames) {
             java.util.Arrays.fill(fr, null);
@@ -609,6 +757,17 @@ public final class Displays {
             return;
         }
         tag.putIntArray("frLayout", layout);
+        for (int m = 0; m < MONITORS; m++) {
+            if (layout[m] < 0) {
+                int[] a = new int[frameCount(m) * 4];
+                for (int f = 0; f < frameCount(m); f++) {
+                    for (int k = 0; k < 4; k++) {
+                        a[f * 4 + k] = (int) Math.round(rects.get(m).get(f)[k] * 100000);
+                    }
+                }
+                tag.putIntArray("frRects" + m, a);
+            }
+        }
         tag.putIntArray("frSel", fsel);
         tag.putInt("frNewTabs", newTabsFrame);
         for (int m = 0; m < MONITORS; m++) {
@@ -630,7 +789,18 @@ public final class Displays {
         clearFrames();
         int[] l = tag.getIntArray("frLayout"), s = tag.getIntArray("frSel");
         for (int m = 0; m < MONITORS && m < l.length; m++) {
-            layout[m] = Math.max(0, Math.min(LAYOUTS.length - 1, l[m]));
+            layout[m] = Math.max(-1, Math.min(LAYOUTS.length - 1, l[m]));
+            int[] ra = tag.getIntArray("frRects" + m);
+            if (layout[m] < 0 && ra.length >= 4 && ra.length <= MAX_FRAMES * 4 && ra.length % 4 == 0) {
+                List<double[]> rl = new ArrayList<>();
+                for (int i = 0; i < ra.length; i += 4) {
+                    rl.add(new double[] {ra[i] / 100000., ra[i + 1] / 100000., ra[i + 2] / 100000., ra[i + 3] / 100000.});
+                }
+                rects.set(m, rl);
+            } else {
+                layout[m] = Math.max(0, layout[m]);
+                rects.set(m, preset(layout[m]));
+            }
             fsel[m] = m < s.length ? Math.max(0, Math.min(frameCount(m) - 1, s[m])) : 0;
             for (int f = 0; f < frameCount(m); f++) {
                 if (f != fsel[m] && tag.contains("frame" + m + "_" + f)) {
