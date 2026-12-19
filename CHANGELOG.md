@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+- **Bigger monitors on the SD-1 and SD-X:** the glass is taller (26 to 35 units) and wider (46 to 58 units, about 26%). Text keeps its size; the extra width opens up the column spacing and margins on every display instead of squeezing in more columns, and rows are taller. The monitors overhang the deck by about a block on each side, so the SD-1 is now 8 blocks across (6 of deck) and the SD-X 10 (8 of deck); the two outer blocks carry only the overhang. Desks placed with an earlier version need to be broken and placed again.
+- **Eos look, step 1 (Home / Live screen):** the desk screens use the Inter typeface instead of the Minecraft font (characters it lacks, such as Chinese, still come from the Minecraft font). The Home screen is redrawn to Eos sizes: one continuous 29-column channel grid (Group Channels By 5 is now off by default), Eos text sizes in Inter Medium, the Eos top bar (page buttons, wand, fixture, camera and keypad icons, clock), the List / Proportional cue table with two-line headers, the tab bar and the command line ("User 1" at the right).
+
+- **Eos look, step 2:** Eos-height command line (one thin line) and tab bar; tabs as wide as their label, the close mark only on the front tab; the cue table and channel grid fill the screen as on Eos; smooth line icons (gear, +, wand, fixture, camera). All screens use shared Eos colours (amber, panels, edges, labels) and Eos list density (20 px rows, Eos text size).
+
+- **Eos look, step 3 (Home):** Eos-size channel cells (rounded edge, number band, line, black level band, foot; 32 a row), boxed rounded tabs with the gear in its own box, a thin Eos top bar, and monitor 1's Eos bottom rows: the triangle row, the command line with search icon, User / Offline boxes and status circle, and the softkey row (encoder categories, CL graphic, Preview Address ... More SK).
+
+- **Scrolling:** the Patch type picker and every ML Controls area now scroll with the mouse wheel in game (they did only on the web page), and lists scroll by dragging: hold the button and move the crosshair in game, or drag on the web mirror. The Patch display drops the orange "Patch" title Eos does not have.
+
+### Credits
+- Inter typeface, Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter), SIL Open Font License 1.1 (assets/stagedesk/font/inter-ofl.txt).
+
 ## 2.2.1 (2026-12-18)
 
 A small update: SD-1 faders behave as non-motorised faders, and the Handbook covers the new features.

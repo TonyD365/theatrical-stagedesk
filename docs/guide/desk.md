@@ -2,7 +2,7 @@
 
 ![The whole SD-1 deck](../images/wiki/doc-deck-whole.jpg)
 
-The SD-1 is six blocks wide and two deep, with the two monitors on stands behind it. This page
+The SD-1 deck is six blocks wide and two deep, with the two (wide) monitors on stands behind it; the monitors overhang the deck by about a block on each side, so the footprint is eight blocks across. This page
 covers every physical control on the **deck**: where it is, what it does and the exact keystrokes.
 The monitors have their own page, [The displays](displays.md); typed commands are on
 [Command line](commands.md). If you already know an Eos console, the keys are where you expect them.
@@ -46,7 +46,10 @@ Everything is operated with **right-click** while aiming at the control.
 
 - **Mouse wheel.** Scrolling while aiming at certain controls changes them (see each control below).
   Only the controls named below react to the wheel. Lists on the monitors scroll with the wheel too
-  (see [The displays](displays.md)).
+  (see [The displays](displays.md)), and so do the Patch type picker and every area of ML Controls.
+- **Drag to scroll.** Hold the use or attack button on a list (or anything the wheel scrolls) and move the
+  crosshair up or down: the list follows, one notch per 1.5 degrees. On the web mirror, drag with the
+  mouse or a finger.
 - **Zoom.** Hold the middle mouse button while looking at the desk to zoom the view in; it eases back
   when you release.
 - **Click sound.** Each accepted press plays a soft button click.

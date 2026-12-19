@@ -42,7 +42,7 @@ const PARTS = [
   { id: 'm1', title: 'Monitor 2', route: '/monitor/2', kind: 'mon', idx: 1 },
   { id: 'deck', title: 'Keys and faders', route: '/surface', kind: 'deck', idx: 2 },
 ];
-const MON_W = 46, MON_TOP = 26.6, MON_H = 25.8, DECK_D = 32;
+const MON_W = 58, MON_TOP = 26.6, MON_H = 34.8, DECK_D = 32; // the taller monitors: glass from -8.2 to 26.6
 let info = { bound: false, here: false, w: 96, typing: false };
 const ops = { m0: [], m1: [], deck: [] };
 const cv = {};
@@ -172,7 +172,7 @@ function point(p, c, ev) {
 }
 
 function wire(p, c) {
-  let held = null, busy = false, next = null;
+  let held = null, busy = false, next = null, pan = null;
   const send = (ev, a, extra) => post('/hit', Object.assign({ p: p.idx, a }, point(p, c, ev), extra || {}));
   // a drag sends one request at a time, always with the newest pointer position: requests that overtake each other make a fader jump
   const pump = () => {
@@ -185,6 +185,7 @@ function wire(p, c) {
     ev.preventDefault();
     c.setPointerCapture(ev.pointerId);
     busy = true; next = null;
+    pan = ev.button === 0 ? { y: ev.clientY, step: c.getBoundingClientRect().height / 40 } : null;
     const pt = point(p, c, ev);
     send(ev, ev.button === 2 ? 1 : 0).then(r => {
       if (ev.button === 0 && r.drag) {
@@ -196,8 +197,16 @@ function wire(p, c) {
   });
   c.addEventListener('pointermove', ev => {
     if (held !== null && (ev.buttons & 1)) { next = ev; pump(); if (opt) optMove(point(p, c, ev)); }
+    else if (pan && (ev.buttons & 1)) {
+      // dragging a list (or any area the wheel scrolls) scrolls it, as a finger does on Eos
+      while (Math.abs(ev.clientY - pan.y) >= pan.step) {
+        const upward = ev.clientY < pan.y;
+        pan.y += upward ? -pan.step : pan.step;
+        send(ev, upward ? 3 : 2);
+      }
+    }
   });
-  const up = () => { held = null; next = null; optEnd(); };
+  const up = () => { held = null; next = null; pan = null; optEnd(); };
   c.addEventListener('pointerup', up);
   c.addEventListener('pointercancel', up);
   c.addEventListener('contextmenu', ev => ev.preventDefault());

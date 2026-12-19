@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import dev.tonyd365.stagedesk.StageDesk;
+import dev.tonyd365.stagedesk.desk.DeskLayout;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.LightTexture;
@@ -11,6 +12,8 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Style;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.resources.ResourceLocation;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
@@ -123,6 +126,7 @@ public final class PanelDraw {
         pose.translate(0.5, 0, 0.5);
         pose.mulPose(Axis.YP.rotationDegrees(180F - facing.toYRot()));
         pose.translate(-0.5, 0, -0.5);
+        pose.translate(-DeskLayout.WING / 16, 0, 0); // the deck stands one wing in from the grid's left edge
         return new PanelDraw(pose, buffers);
     }
 
@@ -195,6 +199,32 @@ public final class PanelDraw {
         quad(vc, m, n, light, r * 7 / 10, g * 7 / 10, b * 7 / 10, -1, 0, 0, x0, y1, z0, x0, y0, z0, x0, y0, z1, x0, y1, z1);
     }
 
+    /** A straight line of width {@code w} on the screen plane, from (ua, ha) to (ub, hb): smooth icon strokes. */
+    public void line(double ua, double ha, double ub, double hb, double w, double depth, int rgb, int light) {
+        double du = ub - ua, dh = hb - ha, len = Math.sqrt(du * du + dh * dh);
+        if (len < 1e-6) {
+            return;
+        }
+        if (rec != null) { // the web mirror has rectangles only: short squares along the line
+            int n = (int) Math.ceil(len / (w * 0.7));
+            for (int i = 0; i <= n; i++) {
+                double u = ua + du * i / n, h = ha + dh * i / n;
+                rec.face(u - w / 2, u + w / 2, h - w / 2, h + w / 2, depth, rgb);
+            }
+            return;
+        }
+        if (muted) {
+            return;
+        }
+        double nu = -dh / len * w / 2, nh = du / len * w / 2;
+        float z = (float) (depth / 16);
+        int r = (rgb >> 16) & 0xFF, g = (rgb >> 8) & 0xFF, b = rgb & 0xFF;
+        VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE));
+        quad(vc, pose.last().pose(), pose.last().normal(), light, r, g, b, 0, 0, -1,
+                (float) ((16 - (ua + nu)) / 16), (float) ((ha + nh) / 16), z, (float) ((16 - (ua - nu)) / 16), (float) ((ha - nh) / 16), z,
+                (float) ((16 - (ub - nu)) / 16), (float) ((hb - nh) / 16), z, (float) ((16 - (ub + nu)) / 16), (float) ((hb + nh) / 16), z);
+    }
+
     /** One flat face looking at the operator (for screen content: a fifth of a box's faces). */
     public void face(double u0, double u1, double h0, double h1, double depth, int rgb, int light) {
         if (rec != null) {
@@ -232,9 +262,16 @@ public final class PanelDraw {
                 .uv2(light).normal(n, nx, ny, nz).endVertex();
     }
 
+    /** The desk's screen font (Inter, assets/stagedesk/font/eos.json); glyphs it lacks (CJK) come from the vanilla font. */
+    public static final Style EOS = Style.EMPTY.withFont(StageDesk.id("eos"));
+
+    private static FormattedCharSequence eos(String text) {
+        return FormattedCharSequence.forward(text, EOS);
+    }
+
     /** Width of {@code text} in model units at {@code size} (model units per 8 px line). */
     public static double width(String text, double size) {
-        return Minecraft.getInstance().font.width(text) * size / 8.0;
+        return Minecraft.getInstance().font.width(eos(text)) * size / 8.0;
     }
 
     /** Text on a vertical face looking at the operator; (u, h) is its top-left corner. */
@@ -272,10 +309,10 @@ public final class PanelDraw {
         float k = (float) (size / 8.0 / 16.0);
         pose.scale(k, -k, k);
         //? if >=1.20 {
-        Minecraft.getInstance().font.drawInBatch(text, 0, 0, argb, false, pose.last().pose(), buffers,
+        Minecraft.getInstance().font.drawInBatch(eos(text), 0, 0, argb, false, pose.last().pose(), buffers,
                 Font.DisplayMode.POLYGON_OFFSET, 0, FULL_BRIGHT);
         //?} else
-        /*Minecraft.getInstance().font.drawInBatch(text, 0, 0, argb, false, pose.last().pose(), buffers, false, 0, FULL_BRIGHT);*/
+        /*Minecraft.getInstance().font.drawInBatch(eos(text), 0, 0, argb, false, pose.last().pose(), buffers, false, 0, FULL_BRIGHT);*/
         pose.popPose();
     }
 }

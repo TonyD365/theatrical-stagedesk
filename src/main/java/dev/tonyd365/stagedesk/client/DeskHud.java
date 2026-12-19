@@ -157,7 +157,9 @@ public final class DeskHud {
             return true; // a migrated tab says so in its box tree
         }
         return switch (h.kind()) {
-            case "fader", "master", "rate", "wheel", "enc", "drow", "dlist", "dopen", "fswitch", "lmove" -> true;
+            case "fader", "master", "rate", "wheel", "enc", "drow", "dlist", "dopen", "fswitch", "lmove", "xpage" -> true;
+            // the Patch type picker and every ML Controls area scroll as well
+            case "tpick", "tpscroll", "tpclose", "mlwheel", "mlrail", "mlhome", "mlbtn", "mlset", "mlslide", "mltool", "mlall", "mlfold", "mlact", "fcpage", "fcfg", "vfpage", "vfbank", "ciafile", "ciatree" -> true;
             case "grid" -> h.key() != null;
             default -> false;
         };
@@ -186,11 +188,33 @@ public final class DeskHud {
         return true;
     }
 
+    private static float panPitch;
+
+    /** A held button on a list or other area the wheel scrolls: moving the crosshair up or down drags it, one notch per 1.5 degrees. */
+    private static void dragScroll(Minecraft mc) {
+        if (mc.player == null) {
+            return;
+        }
+        float d = mc.player.getXRot() - panPitch;
+        while (Math.abs(d) >= 1.5F) {
+            int dir = d > 0 ? 1 : -1;
+            panPitch += dir * 1.5F;
+            d -= dir * 1.5F;
+            if (!scroll(mc.getWindow().getWindow(), dir)) {
+                return;
+            }
+        }
+    }
+
     public static void tick(Minecraft mc) {
         boolean useHeld = mc.options.keyUse.isDown(), atkHeld = mc.options.keyAttack.isDown();
         if ((useHeld || atkHeld) && mc.screen == null) {
             if (++heldTicks >= 2) { // the first tick is the click itself
-                holdSample(useHeld);
+                if (!holdSample(useHeld)) {
+                    dragScroll(mc);
+                }
+            } else {
+                panPitch = mc.player == null ? 0 : mc.player.getXRot();
             }
         } else {
             heldTicks = 0;
@@ -225,12 +249,7 @@ public final class DeskHud {
             return false;
         }
         Target t = target();
-        if (t == null || (t.hit().flags() & dev.tonyd365.stagedesk.ui.Box.WHEEL) == 0 && !switch (t.hit().kind()) {
-            case "fader", "master", "rate", "wheel", "enc", "drow", "dlist", "dopen", "fswitch" -> true;
-            case "grid" -> t.hit().key() != null;
-            case "lmove" -> true;
-            default -> false;
-        }) {
+        if (t == null || !scrollable(t.hit())) {
             return false;
         }
         FriendlyByteBuf buf = new FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());

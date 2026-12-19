@@ -1,0 +1,6 @@
+{
+  "providers": [
+    {"type": "ttf", "file": "stagedesk:inter-medium.ttf", "shift": [0, 1], "size": 9, "oversample": 8, "skip": ""},
+    ${fallback}
+  ]
+}

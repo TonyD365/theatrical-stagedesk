@@ -144,6 +144,13 @@ tasks.processResources {
     filesMatching(listOf("fabric.mod.json", "META-INF/mods.toml", "pack.mcmeta")) {
         expand(props)
     }
+    // Eos desk font: Inter, falling back to the vanilla font (CJK etc.); the fallback syntax differs per version
+    val fallback = if (!mc.startsWith("1.19")) "{\"type\": \"reference\", \"id\": \"minecraft:default\"}"
+        else "{\"type\": \"legacy_unicode\", \"sizes\": \"minecraft:font/glyph_sizes.bin\", \"template\": \"minecraft:font/unicode_page_%s.png\"}"
+    inputs.property("fontFallback", fallback)
+    filesMatching("assets/stagedesk/font/eos.json") {
+        expand(mapOf("fallback" to fallback))
+    }
 }
 
 java {

@@ -194,10 +194,10 @@ public final class ColorPicker {
     }
 
     // ---- layout on the monitor (x across 0-46, s up) ----
-    public static final double CH_X0 = 0.2, CH_X1 = 20.4, CH_S0 = 6.8, CH_S1 = 24.9;
+    public static final double CH_X0 = 0.12, CH_X1 = 11.13, CH_S0 = 14.64, CH_S1 = 25.68; // Eos: a 458 L square under the top bar (MEASURE-colorpicker.md)
     public static final double BR_X0 = 20.6, BR_X1 = 21.6, BR_S0 = 8.6, BR_S1 = 24.2;
     public static final double GAM_S0 = 6.8, GAM_ROW = 0.6;
-    public static final double BTN_X0 = 21.8, BTN_X1 = 24.0, BTN_TOP = 24.9, BTN_ROW = 1.05;
+    public static final double BTN_X0 = 21.8, BTN_X1 = 24.0, BTN_TOP = 25.56, BTN_ROW = 1.01;
     public static final String[] TOOLS = {"Brightest", "Sort Hue", "Similar", "Cone", "Show", "Sort No.", "Match", "Gels"};
     /** The colour spaces of the chart area (Eos Color Tools): CIE xy, CIE u'v', HS wheel, and three sliders each for HSB, RGB, CMY. */
     public static final String[] SPACES = {"xy", "u'v'", "HS", "HSB", "RGB", "CMY", "Tint", "Spectrum"};
