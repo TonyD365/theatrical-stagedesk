@@ -42,6 +42,10 @@ final class DisplayRenderer {
      * a tab can never draw over the tab bar, command line, softkeys or CIA. */
     private static double[] cr;
 
+    /** Frames: the drawing of a frame is mapped into its rectangle (x' = fox + x * fkx, s' = fos + s * fks); text shrinks with the smaller factor. */
+    private static boolean fOn;
+    private static double fkx = 1, fks = 1, fox, fos;
+
     /** A face in final coordinates (x without the monitor's offset, s already fitted), cut to the clip rectangle. */
     private static void face(double x0, double x1, double s0, double s1, double z, int rgb) {
         if (cr != null) {
@@ -52,6 +56,12 @@ final class DisplayRenderer {
             if (x0 >= x1 || s0 >= s1) {
                 return;
             }
+        }
+        if (fOn) {
+            x0 = fox + x0 * fkx;
+            x1 = fox + x1 * fkx;
+            s0 = fos + s0 * fks;
+            s1 = fos + s1 * fks;
         }
         p.face(u0 + x0, u0 + x1, s0, s1, z, rgb, FB);
     }
@@ -94,6 +104,11 @@ final class DisplayRenderer {
             while (t.length() > 1 && x + PanelDraw.width(t, fs) > cr[1] + 0.01) {
                 t = t.substring(0, t.length() - 1);
             }
+        }
+        if (fOn) {
+            x = fox + x * fkx;
+            top = fos + top * fks;
+            fs *= Math.min(fkx, fks);
         }
         p.frontText(t, u0 + x, top, TZ, fs, argb);
     }
@@ -185,7 +200,64 @@ final class DisplayRenderer {
                     textC(l, x0, x1, kt - LK_ROW_H / 2 + 0.3, 0.7, 0xFFF0A030);
                 }
             }
-        } else switch (tab) {
+        } else {
+            frames(e, m, tab);
+        }
+        cr = null;
+        // tab bar, command line and (monitor 2) softkeys, fader status and CIA: one box tree, also hit-tested by DeskLayout.screen
+        curBe = be;
+        curM = m;
+        drawBox(e, Tabs.layoutChrome(Tabs.chrome(e, m)));
+        if (e.menuMon == m) {
+            tabMenu(e);
+        }
+        if (e.pickMon == m) {
+            typePicker(e);
+        }
+    }
+
+    /** The frames of the monitor: each draws its own tab, squeezed into its part of the area (a frame tap focuses it). */
+    private static void frames(DeskEngine e, int m, int tab) {
+        Displays ds = e.displays;
+        int n = ds.frameCount(m);
+        double[] area = Tabs.area(m);
+        if (n == 1) {
+            content(e, m, tab);
+            return;
+        }
+        double w = area[1] - area[0], h = area[3] - area[2];
+        for (int f = 0; f < n; f++) {
+            double[] r = ds.frameRect(m, f);
+            double fx0 = area[0] + r[0] * w, fx1 = area[0] + r[1] * w, fs1 = area[3] - r[2] * h, fs0 = area[3] - r[3] * h;
+            // the frame's own drawing: the tab laid out for the whole area, mapped into the frame
+            fkx = (fx1 - fx0) / w;
+            fks = (fs1 - fs0) / h;
+            fox = fx0 - area[0] * fkx;
+            fos = fs0 - area[2] * fks;
+            fOn = true;
+            double[] keep = cr;
+            cr = new double[] {area[0], area[1], area[2], area[3]};
+            try {
+                ds.peek(m, f, () -> content(e, m, ds.current(m)));
+            } finally {
+                fOn = false;
+                cr = keep;
+            }
+            // the frame's edge: gold for the one in focus
+            int edge = f == ds.fsel[m] ? 0xF0A030 : 0x3A3B3E;
+            rect(fx0, fx1, fs1 - 0.07, fs1, edge);
+            rect(fx0, fx1, fs0, fs0 + 0.07, edge);
+            rect(fx0, fx0 + 0.07, fs0, fs1, edge);
+            rect(fx1 - 0.07, fx1, fs0, fs1, edge);
+            String name = Displays.tabName(ds.frameTab(m, f));
+            textR(name, fx1 - 0.3, fs1 - 0.12, 0.4, f == ds.fsel[m] ? ORANGE : DIM);
+        }
+    }
+
+    /** What a tab shows in the area it is given. */
+    private static void content(DeskEngine e, int m, int tab) {
+        DeskBlockEntity be = curBe;
+        switch (tab) {
             case Displays.BROWSER, Displays.MLCTRL, Displays.COLOR, Displays.VKEY, Displays.PSD, Displays.FADERS, Displays.CUSTOMDS,
                     Displays.OUTPUT, Displays.ABOUT, Displays.VIEW3D, Displays.DIRECT -> tree(e, m, tab);
             case Displays.CHANNELS -> {
@@ -300,17 +372,6 @@ final class DisplayRenderer {
                 textC(Displays.def(tab).name() + " [Tab " + tab + "]", 0, 46, 16, 1.1, GREY);
                 textC("Not in this version yet", 0, 46, 14, 0.8, DIM);
             }
-        }
-        cr = null;
-        // tab bar, command line and (monitor 2) softkeys, fader status and CIA: one box tree, also hit-tested by DeskLayout.screen
-        curBe = be;
-        curM = m;
-        drawBox(e, Tabs.layoutChrome(Tabs.chrome(e, m)));
-        if (e.menuMon == m) {
-            tabMenu(e);
-        }
-        if (e.pickMon == m) {
-            typePicker(e);
         }
     }
 

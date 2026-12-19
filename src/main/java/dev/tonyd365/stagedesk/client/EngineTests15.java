@@ -103,6 +103,48 @@ final class EngineTests15 {
     }
 
     private static void frames() {
+        DeskEngine e = new DeskEngine();
+        Displays d = e.displays;
+        d.setLayout(0, 1);
+        expect("F5b a monitor split in two columns has two frames " + d.frameCount(0) + " " + d.fsel[0], d.frameCount(0) == 2 && d.fsel[0] == 0);
+        expect("F5b the new frame shows the Displays browser, the first keeps Tab 1 " + d.frameTab(0, 1) + " " + d.frameTab(0, 0),
+                d.frameTab(0, 1) == Displays.BROWSER && d.frameTab(0, 0) == Displays.CHANNELS);
+        var a = dev.tonyd365.stagedesk.ui.Tabs.area(0);
+        double sMid = (a[2] + a[3]) / 2, u0 = dev.tonyd365.stagedesk.desk.DeskLayout.monitorU0(0);
+        var hit = dev.tonyd365.stagedesk.desk.DeskLayout.screen(u0 + 35, sMid, e);
+        expect("F5c a tap in the other frame puts it in focus " + (hit == null ? "null" : hit.kind() + " " + hit.index()), hit != null && hit.kind().equals("frame") && hit.index() == 1);
+        d.focusFrame(0, 1);
+        d.open(0, Displays.PATCH);
+        expect("F5d tabs open in the frame in focus " + d.tabs.get(0) + " " + d.frameTab(0, 0), d.tabs.get(0).equals(java.util.List.of(Displays.PATCH)) && d.frameTab(0, 0) == Displays.CHANNELS);
+        expect("F5e a display in another frame counts as showing", d.showing(Displays.CHANNELS) && d.showing(Displays.PATCH));
+        e.menuMon = 0;
+        e.menuTab = 0;
+        e.menuPick("lock");
+        d.focusFrame(0, 0);
+        expect("F5f Lock Frame belongs to its frame " + d.locked[0], !d.locked[0]);
+        d.focusFrame(0, 1);
+        expect("F5f the lock is still on the frame " + d.locked[0], d.locked[0]);
+        d.focusFrame(0, 0);
+        e.menuMon = 0;
+        e.menuTab = 0;
+        e.menuPick("newtabs");
+        d.focusFrame(0, 1);
+        d.openAuto(0, Displays.SUBS);
+        expect("F5g Open New Tabs In This Frame sends new displays there " + d.fsel[0] + " " + d.tabs.get(0), d.fsel[0] == 0 && d.tabs.get(0).contains(Displays.SUBS));
+        CompoundTag t = new CompoundTag();
+        e.save(t, true);
+        DeskEngine f = new DeskEngine();
+        f.load(t);
+        expect("F5h frames come back with the show " + f.displays.frameCount(0) + " " + f.displays.frameTab(0, 1), f.displays.frameCount(0) == 2 && f.displays.frameTab(0, 1) == Displays.PATCH
+                && f.displays.tabs.get(0).contains(Displays.SUBS));
+        d.setLayout(0, 0);
+        expect("F5i joining the frames keeps the tabs " + d.frameCount(0) + " " + d.tabs.get(0), d.frameCount(0) == 1 && d.tabs.get(0).contains(Displays.PATCH));
+        e.menuMon = 1;
+        e.menuTab = 0;
+        e.menuPick("frames");
+        expect("F5j the tab tools menu splits the monitor " + d.layout[1], d.layout[1] == 1 && d.frameCount(1) == 2);
+        d.setLayout(1, 3);
+        expect("F5k four frames " + d.frameCount(1), d.frameCount(1) == 4);
     }
 
     private static void sheetShapes() {

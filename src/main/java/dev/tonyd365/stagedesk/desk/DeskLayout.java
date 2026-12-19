@@ -1063,7 +1063,8 @@ public final class DeskLayout {
             r.add(new MenuRow("check", "favcia", "Favorite CIA Display (star)", e.g5.favCia == tab, true, null, null));
         }
         r.add(new MenuRow("row", "lock", "Lock Frame", e.menuMon >= 0 && e.displays.locked[e.menuMon], true, null, null));
-        r.add(new MenuRow("row", "newtabs", "Open New Tabs In This Frame", e.displays.newTabsMon == e.menuMon, true, null, null));
+        r.add(new MenuRow("row", "newtabs", "Open New Tabs In This Frame", e.displays.newTabsMon == e.menuMon && e.menuMon >= 0 && e.displays.newTabsFrame == e.displays.fsel[e.menuMon], true, null, null));
+        r.add(new MenuRow("row", "frames", "Frames: " + Displays.LAYOUTS[e.menuMon >= 0 ? e.displays.layout[e.menuMon] : 0], false, true, null, null));
         r.add(new MenuRow("zoom", "zoomout", "Zoom Out", false, true, "zoomin", "Zoom In"));
         if (tab == Displays.CHANNELS) {
             r.add(new MenuRow("sub", "sub", (e.blind ? "Blind" : "Live") + (e.tableView ? " Table" : " Summary"), e.menuSub, true, null, null));
@@ -1339,7 +1340,20 @@ public final class DeskLayout {
         dev.tonyd365.stagedesk.ui.Box tree = dev.tonyd365.stagedesk.ui.Tabs.root(e, m, tab);
         if (tree != null) {
             // migrated tab: the box tree that the renderer draws decides the hit (and carries its wheel / drag flags)
-            Hit h = tree.hit(x, s);
+            double hx = x, hs = s;
+            if (ds.frameCount(m) > 1) {
+                // frames: a tap in another frame puts it in focus; in the focused one it is mapped back to the whole-area layout
+                double[] a = dev.tonyd365.stagedesk.ui.Tabs.area(m);
+                double fx = (x - a[0]) / (a[1] - a[0]), fy = (a[3] - s) / (a[3] - a[2]);
+                int f = ds.frameAt(m, fx, fy);
+                if (f != ds.fsel[m]) {
+                    return new Hit("frame", f, null, m);
+                }
+                double[] r = ds.frameRect(m, f);
+                hx = a[0] + (fx - r[0]) / (r[1] - r[0]) * (a[1] - a[0]);
+                hs = a[3] - (fy - r[2]) / (r[3] - r[2]) * (a[3] - a[2]);
+            }
+            Hit h = tree.hit(hx, hs);
             return h != null ? h : new Hit("none", 0, null, 0);
         }
         return new Hit("none", 0, null, 0);

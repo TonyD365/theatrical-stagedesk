@@ -167,6 +167,7 @@ public final class Displays {
         newTabsMon = -1;
         cia = false;
         focus = 0;
+        clearFrames();
     }
 
     /** Layout Options > Reset ALL Monitors & Workspaces. */
@@ -186,6 +187,15 @@ public final class Displays {
         int t = active[0];
         active[0] = active[1];
         active[1] = t;
+        int l = layout[0];
+        layout[0] = layout[1];
+        layout[1] = l;
+        l = fsel[0];
+        fsel[0] = fsel[1];
+        fsel[1] = l;
+        Frame[] fr = frames[0];
+        frames[0] = frames[1];
+        frames[1] = fr;
         cia = false;
         pop[0] = pop[1] = 0;
     }
@@ -300,6 +310,11 @@ public final class Displays {
             if (current(m) == tab) {
                 return true;
             }
+            for (int f = 0; f < frameCount(m); f++) {
+                if (f != fsel[m] && base(frameTab(m, f)) == tab) {
+                    return true;
+                }
+            }
         }
         return false;
     }
@@ -408,6 +423,9 @@ public final class Displays {
      * and not on a locked monitor where the display is not open yet. */
     public void openAuto(int preferred, int tab) {
         int m = newTabsMon >= 0 ? newTabsMon : preferred;
+        if (newTabsMon >= 0 && newTabsFrame < frameCount(m) && newTabsFrame != fsel[m]) {
+            focusFrame(m, newTabsFrame);
+        }
         if (locked[m] && !tabs.get(m).contains(tab)) {
             int o = 1 - m;
             if (locked[o] && !tabs.get(o).contains(tab)) {
@@ -416,6 +434,219 @@ public final class Displays {
             m = o;
         }
         open(m, tab);
+    }
+
+
+    // ---- Frames (Eos: the workspace is split into frames, each with its own tabs; Lock Frame, Open New Tabs In This Frame) ----
+
+    public static final String[] LAYOUTS = {"1 Frame", "2 Columns", "2 Rows", "4 Frames", "3 Columns", "1 + 2 Frames"};
+    public static final int[] LAYOUT_N = {1, 2, 2, 4, 3, 3};
+    public static final int MAX_FRAMES = 4;
+    private static final double[][][] LAYOUT_RECTS = {
+        {{0, 1, 0, 1}},
+        {{0, .5, 0, 1}, {.5, 1, 0, 1}},
+        {{0, 1, 0, .5}, {0, 1, .5, 1}},
+        {{0, .5, 0, .5}, {.5, 1, 0, .5}, {0, .5, .5, 1}, {.5, 1, .5, 1}},
+        {{0, 1. / 3, 0, 1}, {1. / 3, 2. / 3, 0, 1}, {2. / 3, 1, 0, 1}},
+        {{0, .5, 0, 1}, {.5, 1, 0, .5}, {.5, 1, .5, 1}}};
+
+    /** The tabs of a frame that is not in focus (the focused frame's live in {@link #tabs}, {@link #active}, {@link #scroll}, {@link #locked}). */
+    public static final class Frame {
+        public final List<Integer> tabs = new ArrayList<>();
+        public int active, scroll;
+        public boolean locked;
+    }
+
+    /** The frame layout of each monitor (index in {@link #LAYOUTS}), the frame in focus and the data of the others. */
+    public final int[] layout = new int[MONITORS];
+    public final int[] fsel = new int[MONITORS];
+    private final Frame[][] frames = new Frame[MONITORS][MAX_FRAMES];
+    /** Open New Tabs In This Frame: the frame of monitor {@link #newTabsMon}. */
+    public int newTabsFrame;
+
+    public int frameCount(int m) {
+        return LAYOUT_N[layout[m]];
+    }
+
+    /** Frame f of monitor m as fractions of the content area: x0, x1 from the left, y0, y1 from the top. */
+    public double[] frameRect(int m, int f) {
+        return LAYOUT_RECTS[layout[m]][Math.max(0, Math.min(frameCount(m) - 1, f))];
+    }
+
+    /** The frame under (fx, fy), fractions of the content area from the left and from the top. */
+    public int frameAt(int m, double fx, double fy) {
+        for (int f = 0; f < frameCount(m); f++) {
+            double[] r = frameRect(m, f);
+            if (fx >= r[0] && fx < r[1] && fy >= r[2] && fy < r[3]) {
+                return f;
+            }
+        }
+        return Math.max(0, frameCount(m) - 1);
+    }
+
+    private void store(int m) {
+        Frame fr = frames[m][fsel[m]];
+        if (fr == null) {
+            fr = new Frame();
+            frames[m][fsel[m]] = fr;
+        }
+        fr.tabs.clear();
+        fr.tabs.addAll(tabs.get(m));
+        fr.active = active[m];
+        fr.scroll = scroll[m];
+        fr.locked = locked[m];
+    }
+
+    private void fetch(int m, int f) {
+        Frame fr = frames[m][f];
+        fsel[m] = f;
+        tabs.get(m).clear();
+        if (fr == null || fr.tabs.isEmpty()) {
+            tabs.get(m).add(BROWSER);
+            active[m] = 0;
+            scroll[m] = 0;
+            locked[m] = false;
+            return;
+        }
+        tabs.get(m).addAll(fr.tabs);
+        active[m] = Math.max(0, Math.min(fr.active, fr.tabs.size() - 1));
+        scroll[m] = fr.scroll;
+        locked[m] = fr.locked;
+    }
+
+    /** Puts frame f of monitor m in focus (a tap in it, or the tab tools): the monitor's tab bar is then that frame's. */
+    public void focusFrame(int m, int f) {
+        if (f < 0 || f >= frameCount(m)) {
+            return;
+        }
+        if (f != fsel[m]) {
+            store(m);
+            fetch(m, f);
+        }
+        pop[m] = 0;
+        focus = m;
+    }
+
+    /** Runs {@code r} with frame f's tabs in place of the focused frame's (drawing only: the drawing of every frame uses the tab code of the monitor). */
+    public void peek(int m, int f, Runnable r) {
+        if (f == fsel[m]) {
+            r.run();
+            return;
+        }
+        int keep = fsel[m], keepPop = pop[m];
+        store(m);
+        fetch(m, f);
+        pop[m] = 0;
+        try {
+            r.run();
+        } finally {
+            store(m);
+            fetch(m, keep);
+            pop[m] = keepPop;
+        }
+    }
+
+    /** The tab frame f of monitor m shows. */
+    public int frameTab(int m, int f) {
+        if (f == fsel[m]) {
+            return rawCurrent(m);
+        }
+        Frame fr = frames[m][f];
+        return fr == null || fr.tabs.isEmpty() ? BROWSER : fr.tabs.get(Math.max(0, Math.min(fr.active, fr.tabs.size() - 1)));
+    }
+
+    /** Splits (or joins) the frames of monitor m. Joining keeps the tabs of the frames that go in the first frame. */
+    public void setLayout(int m, int l) {
+        l = Math.max(0, Math.min(LAYOUTS.length - 1, l));
+        int old = frameCount(m);
+        store(m);
+        layout[m] = l;
+        int n = frameCount(m);
+        int f = fsel[m];
+        if (n < old) {
+            Frame first = frames[m][0];
+            for (int i = n; i < old; i++) {
+                Frame fr = frames[m][i];
+                if (fr != null && first != null) {
+                    for (int t : fr.tabs) {
+                        if (t != BROWSER && !first.tabs.contains(t) && first.tabs.size() < MAX_TABS) {
+                            first.tabs.add(t);
+                        }
+                    }
+                }
+                frames[m][i] = null;
+            }
+            if (f >= n) {
+                f = 0;
+            }
+            if (newTabsFrame >= n) {
+                newTabsFrame = 0;
+            }
+        }
+        for (int i = old; i < n; i++) {
+            Frame fr = new Frame();
+            fr.tabs.add(BROWSER);
+            frames[m][i] = fr;
+        }
+        fetch(m, f);
+    }
+
+    public void cycleLayout(int m) {
+        setLayout(m, (layout[m] + 1) % LAYOUTS.length);
+    }
+
+    private void clearFrames() {
+        java.util.Arrays.fill(layout, 0);
+        java.util.Arrays.fill(fsel, 0);
+        for (Frame[] fr : frames) {
+            java.util.Arrays.fill(fr, null);
+        }
+        newTabsFrame = 0;
+    }
+
+    private void saveFrames(CompoundTag tag) {
+        if (java.util.Arrays.stream(layout).allMatch(x -> x == 0)) {
+            return;
+        }
+        tag.putIntArray("frLayout", layout);
+        tag.putIntArray("frSel", fsel);
+        tag.putInt("frNewTabs", newTabsFrame);
+        for (int m = 0; m < MONITORS; m++) {
+            for (int f = 0; f < frameCount(m); f++) {
+                Frame fr = frames[m][f];
+                if (f != fsel[m] && fr != null) {
+                    CompoundTag c = new CompoundTag();
+                    c.putIntArray("tabs", fr.tabs.stream().mapToInt(Integer::intValue).toArray());
+                    c.putInt("active", fr.active);
+                    c.putInt("scroll", fr.scroll);
+                    c.putBoolean("locked", fr.locked);
+                    tag.put("frame" + m + "_" + f, c);
+                }
+            }
+        }
+    }
+
+    private void loadFrames(CompoundTag tag) {
+        clearFrames();
+        int[] l = tag.getIntArray("frLayout"), s = tag.getIntArray("frSel");
+        for (int m = 0; m < MONITORS && m < l.length; m++) {
+            layout[m] = Math.max(0, Math.min(LAYOUTS.length - 1, l[m]));
+            fsel[m] = m < s.length ? Math.max(0, Math.min(frameCount(m) - 1, s[m])) : 0;
+            for (int f = 0; f < frameCount(m); f++) {
+                if (f != fsel[m] && tag.contains("frame" + m + "_" + f)) {
+                    CompoundTag c = tag.getCompound("frame" + m + "_" + f);
+                    Frame fr = new Frame();
+                    for (int t : c.getIntArray("tabs")) {
+                        fr.tabs.add(t);
+                    }
+                    fr.active = c.getInt("active");
+                    fr.scroll = c.getInt("scroll");
+                    fr.locked = c.getBoolean("locked");
+                    frames[m][f] = fr;
+                }
+            }
+        }
+        newTabsFrame = tag.getInt("frNewTabs");
     }
 
     /** Tabs 1 (Live / Blind) and 2 (PSD) cannot be closed on Eos. */
@@ -464,6 +695,7 @@ public final class Displays {
             z[i++] = en.getValue();
         }
         tag.putIntArray("tabZoom", z);
+        saveFrames(tag);
     }
 
     public void load(CompoundTag tag) {
@@ -518,5 +750,6 @@ public final class Displays {
         for (int i = 0; i + 1 < z.length; i += 2) {
             zoom.put(z[i], z[i + 1]);
         }
+        loadFrames(tag);
     }
 }

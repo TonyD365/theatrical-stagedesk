@@ -4264,7 +4264,16 @@ public final class DeskEngine {
                 message = "Columns are at their default widths";
             }
             case "lock" -> displays.locked[m] = !displays.locked[m];
-            case "newtabs" -> displays.newTabsMon = displays.newTabsMon == m ? -1 : m;
+            case "newtabs" -> {
+                boolean same = displays.newTabsMon == m && displays.newTabsFrame == displays.fsel[m];
+                displays.newTabsMon = same ? -1 : m;
+                displays.newTabsFrame = displays.fsel[m];
+            }
+            case "frames" -> {
+                displays.cycleLayout(m);
+                message = "Frames: " + Displays.LAYOUTS[displays.layout[m]];
+                keepOpen = true;
+            }
             case "favcia" -> {
                 List<Integer> ft = displays.tabs.get(Math.max(0, menuMon));
                 g5.setFavorite(menuTab < ft.size() ? ft.get(menuTab) : -1);
