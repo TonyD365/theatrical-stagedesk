@@ -2,7 +2,7 @@
 
 ![The whole SD-1 deck](../images/wiki/doc-deck-whole.jpg)
 
-The SD-1 is six blocks wide and two deep, with the two monitors on stands behind it. This page
+The SD-1 deck is six blocks wide and two deep, with the two (wide) monitors on stands behind it; the monitors overhang the deck by about a block on each side, so the footprint is eight blocks across. This page
 covers every physical control on the **deck**: where it is, what it does and the exact keystrokes.
 The monitors have their own page, [The displays](displays.md); typed commands are on
 [Command line](commands.md). If you already know an Eos console, the keys are where you expect them.

@@ -33,6 +33,7 @@ import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
@@ -43,9 +44,10 @@ import org.jetbrains.annotations.Nullable;
 public class DeskBlock extends BaseEntityBlock {
 
     /** Rows 0-1: the desk; row 2: the monitors' stands behind it; row 3: the monitors' upper half, above row 2. */
-    public static final int COLS = DeskLayout.COLS, ROWS = 5; // desk (2), stands, and two rows of monitor above them (the taller monitors)
+    /** The deck is {@link DeskLayout#WING} units in from each side of the block grid: the wider monitors overhang it above the wing blocks. */
+    public static final int COLS = DeskLayout.COLS + 2, ROWS = 5; // desk (2), stands, and two rows of monitor above them (the taller monitors)
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
-    public static final IntegerProperty COL = IntegerProperty.create("col", 0, SdxLayout.COLS - 1);
+    public static final IntegerProperty COL = IntegerProperty.create("col", 0, SdxLayout.COLS + 1);
     public static final IntegerProperty ROW = IntegerProperty.create("row", 0, SdxLayout.ROWS - 1);
     private static final VoxelShape FRONT = box(0, 0, 0, 16, DeskLayout.DECK, 16);
     private static final VoxelShape FULL = box(0, 0, 0, 16, 16, 16);
@@ -72,7 +74,9 @@ public class DeskBlock extends BaseEntityBlock {
 
     @Override
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
-        return state.getValue(ROW) <= 1 ? FRONT : FULL;
+        int col = state.getValue(COL);
+        boolean wing = col == 0 || col == cols(state) - 1;
+        return state.getValue(ROW) <= 1 ? (wing ? Shapes.empty() : FRONT) : FULL; // the wings carry only the monitors' overhang
     }
 
     /** Blocks across (the SD-X is wider). */
@@ -462,7 +466,7 @@ public class DeskBlock extends BaseEntityBlock {
     /** A point (or direction) relative to the front-left block, as panel (u, depth, h) in 1/16 block. */
     /** The inverse of {@link #panel}: a panel point (u, d, h in pixels) or direction as a world offset from the main block. */
     public static net.minecraft.world.phys.Vec3 world(Direction f, double u, double d, double h, boolean point) {
-        double ub = u / 16, db = d / 16, k = point ? 1 : 0, x, z;
+        double ub = (u + (point ? DeskLayout.WING : 0)) / 16, db = d / 16, k = point ? 1 : 0, x, z;
         switch (f) {
             case SOUTH -> { x = ub; z = k - db; }
             case EAST -> { z = k - ub; x = k - db; }
@@ -484,7 +488,7 @@ public class DeskBlock extends BaseEntityBlock {
             case WEST -> { u = z; d = x; }
             default -> { u = k - x; d = z; }
         }
-        return new double[] {u * 16, d * 16, w.y * 16};
+        return new double[] {u * 16 - (point ? DeskLayout.WING : 0), d * 16, w.y * 16};
     }
 
     /** Held right-click repeats every 4 ticks: the same button only presses again after 6. */

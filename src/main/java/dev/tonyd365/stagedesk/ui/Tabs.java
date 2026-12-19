@@ -80,7 +80,7 @@ public final class Tabs {
         // each button as wide as its heading at full size (text is never made smaller)
         double hx = 1;
         for (int i = 0; i < Displays.HOME_PARTS.length; i++) {
-            double bw = dev.tonyd365.stagedesk.client.PanelDraw.width(Displays.HOME_PARTS[i], 0.6) + 1.0;
+            double bw = dev.tonyd365.stagedesk.client.PanelDraw.width(Displays.HOME_PARTS[i], 0.6) / DeskLayout.KX + 1.0;
             double x0 = hx;
             hx += bw + 0.3;
             root.add(Box.at(x0, x0 + bw, BR_TOP + 0.75, BR_TOP + 1.65).noClip()

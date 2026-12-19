@@ -42,8 +42,8 @@ The command reference is the official [Eos manual](https://www.etcconnect.com/We
 
 | | |
 | --- | --- |
-| **SD-1** (6 blocks wide) | The compact desk: 40 faders in two rows, two monitors on stands. |
-| **SD-X** (8 blocks wide) | The flagship desk: one wide display panel, 40 target keys, ten motorised faders with lit scroll wheels, an encoder screen with six encoders. See the [SD-X guide](docs/guide/sdx.md). |
+| **SD-1** (6 blocks of desk, 8 with monitors) | The compact desk: 40 faders in two rows, two monitors on stands. |
+| **SD-X** (8 blocks of desk, 10 with the display panel) | The flagship desk: one wide display panel, 40 target keys, ten motorised faders with lit scroll wheels, an encoder screen with six encoders. See the [SD-X guide](docs/guide/sdx.md). |
 
 Both run the same software, and a show saved on one loads on the other.
 

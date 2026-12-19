@@ -337,7 +337,11 @@ public final class DeskLayout {
     public static final double TALL = 9.0;
     public static final double SCR_DD = 0.139, SCR_DH = 0.990, SCR_D0 = 36 + TALL * SCR_DD, SCR_H0 = 4.5 + TALL * SCR_DH, SCR_LEN = 27.4;
     public static final double TILT_DEG = Math.toDegrees(Math.atan2(SCR_DD, SCR_DH));
-    public static final double S1_U0 = 1.2, S1_U1 = 47.2, S2_U0 = 48.8, S2_U1 = 94.8, GLASS_S0 = 0.8 - TALL, GLASS_S1 = 26.6;
+    /** The monitors are wider than the first Eos-look build (46 -> 58 units): every x of the layout (0-46) is stretched by KX on the
+     * glass while text keeps its size, so columns and margins open up. They overhang the deck by up to WING on each side. */
+    public static final double LAYOUT_W = 46, GLASS_W = 58, KX = GLASS_W / LAYOUT_W, WING = 16;
+    public static final double S1_U0 = WIDTH / 2 - 0.8 - GLASS_W, S1_U1 = WIDTH / 2 - 0.8, S2_U0 = WIDTH / 2 + 0.8, S2_U1 = WIDTH / 2 + 0.8 + GLASS_W,
+            GLASS_S0 = 0.8 - TALL, GLASS_S1 = 26.6;
     // monitor regions, in s (up the glass)
     public static final double TOP_S0 = 25.81, CONTENT_S0 = 2.45 - TALL, CONTENT_S1 = 25.75, TAB_S0 = 1.5 - TALL, TAB_S1 = 2.37 - TALL, CMD_S0 = 0.8 - TALL, CMD_S1 = 1.45 - TALL; // Eos: 24 px tab bar, 18 px command line
     public static final double TAB_X0 = 0.9, TAB_W = 8, PLUS_W = 1.6;
@@ -788,6 +792,11 @@ public final class DeskLayout {
     public static final double SHEET_TOP = 23.2, SHEET_ROW = 2.3, SHEET_W = 2.85, PIX_ROW = 2.2, PIX_W = 2.93;
     public static final double VK_TOP = 23.2;
 
+    /** The deck-frame u of layout x on monitor {@code m} (layout x is stretched by KX on the glass). */
+    public static double gx(int m, double x) {
+        return monitorU0(m) + x * KX;
+    }
+
     public static double monitorU0(int m) {
         return m == 0 ? S1_U0 : S2_U0;
     }
@@ -1223,7 +1232,7 @@ public final class DeskLayout {
         double t = ((SCR_D0 - od) * nd + (SCR_H0 - oh) * nh) / den;
         double pu = ou + vu * t, s = (od + vd * t - SCR_D0) * SCR_DD + (oh + vh * t - SCR_H0) * SCR_DH;
         int m = pu < S1_U1 ? 0 : 1;
-        return new double[] {m, pu - monitorU0(m), s};
+        return new double[] {m, (pu - monitorU0(m)) / KX, s};
     }
 
     /** Whether the ray meets the monitors' glass. */
@@ -1247,7 +1256,7 @@ public final class DeskLayout {
         if (m < 0 || s < GLASS_S0 || s > GLASS_S1) {
             return null;
         }
-        double x = u - monitorU0(m);
+        double x = (u - monitorU0(m)) / KX;
         Displays ds = e.displays;
         if (e.pickMon == m) {
             return pickHit(e, m, x, s);

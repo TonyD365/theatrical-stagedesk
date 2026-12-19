@@ -109,22 +109,22 @@ public final class SelfTest {
             var cp = dev.tonyd365.stagedesk.desk.ColorPicker.class;
             double px = 0.2, py = 0.7;
             double[] ch0 = chartAt0;
-            double gu = DeskLayout.S1_U0 + ch0[0] + px / dev.tonyd365.stagedesk.desk.ColorPicker.XMAX * (ch0[1] - ch0[0]);
+            double gu = DeskLayout.gx(0, ch0[0] + px / dev.tonyd365.stagedesk.desk.ColorPicker.XMAX * (ch0[1] - ch0[0]));
             double gsv = ch0[2] + py / dev.tonyd365.stagedesk.desk.ColorPicker.YMAX * (ch0[3] - ch0[2]);
             double dd = DeskLayout.SCR_D0 + DeskLayout.SCR_DD * gsv, hh = DeskLayout.SCR_H0 + DeskLayout.SCR_DH * gsv;
             // stand where the server put the player (its teleport may not have reached the client yet), then aim
             mc.player.setPos(mc.getSingleplayerServer().getPlayerList().getPlayers().get(0).position());
-            mc.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, new net.minecraft.world.phys.Vec3(1 - gu / 16, y + hh / 16, dd / 16));
+            mc.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, new net.minecraft.world.phys.Vec3(1 - (gu + DeskLayout.WING) / 16, y + hh / 16, dd / 16));
             log("client click sent: {}", DeskHud.use());
         } else if (stage == 2 && tick >= 101 && tick <= 108) {
             // a held button: each tick the crosshair is on another point of the chart and a sample is sent
             double[] xs = {0.12, 0.30, 0.45, 0.60, 0.70, 0.55, 0.35, 0.2};
             double px = xs[tick - 101], py = tick == 108 ? 0.7 : 0.3 + 0.05 * (tick - 101);
             double[] ch0 = chartAt0;
-            double gu = DeskLayout.S1_U0 + ch0[0] + px / dev.tonyd365.stagedesk.desk.ColorPicker.XMAX * (ch0[1] - ch0[0]);
+            double gu = DeskLayout.gx(0, ch0[0] + px / dev.tonyd365.stagedesk.desk.ColorPicker.XMAX * (ch0[1] - ch0[0]));
             double gsv = ch0[2] + py / dev.tonyd365.stagedesk.desk.ColorPicker.YMAX * (ch0[3] - ch0[2]);
             double dd = DeskLayout.SCR_D0 + DeskLayout.SCR_DD * gsv, hh = DeskLayout.SCR_H0 + DeskLayout.SCR_DH * gsv;
-            mc.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, new net.minecraft.world.phys.Vec3(1 - gu / 16, y + hh / 16, dd / 16));
+            mc.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, new net.minecraft.world.phys.Vec3(1 - (gu + DeskLayout.WING) / 16, y + hh / 16, dd / 16));
             boolean sent = DeskHud.holdSample(true);
             if (tick == 101) {
                 heldSent = 0;
@@ -309,7 +309,7 @@ public final class SelfTest {
                 java.util.function.BiFunction<Integer, double[], String> web = (part, xy) -> {
                     try {
                         return http.send(req.apply(root + "/hit" + tk).header("Content-Type", "application/x-www-form-urlencoded")
-                                .POST(java.net.http.HttpRequest.BodyPublishers.ofString("p=" + part + "&a=0&x=" + xy[0] + "&y=" + xy[1])).build(),
+                                .POST(java.net.http.HttpRequest.BodyPublishers.ofString("p=" + part + "&a=0&x=" + (part < 2 ? xy[0] * DeskLayout.KX : xy[0]) + "&y=" + xy[1])).build(),
                                 java.net.http.HttpResponse.BodyHandlers.ofString()).body();
                     } catch (Exception ex) {
                         return "error " + ex;
@@ -411,9 +411,9 @@ public final class SelfTest {
 
     /** Deck views for the wiki: name, x, height above the desk, z, yaw, pitch. */
     private static final Object[][] DECK_SHOTS = {
-        {"deck-faders-left", -0.2, 1.5, -0.6, 0F, 50F}, {"deck-faders-right", -1.9, 1.5, -0.6, 0F, 50F},
-        {"deck-playback", -2.45, 1.3, -0.4, 0F, 55F}, {"deck-keypad", -3.6, 1.5, -0.6, 0F, 55F},
-        {"deck-wheel", -4.65, 1.3, -0.4, 0F, 55F}, {"deck-whole", -2.0, 3.2, -2.2, 0F, 40F}};
+        {"deck-faders-left", -1.2, 1.5, -0.6, 0F, 50F}, {"deck-faders-right", -2.9, 1.5, -0.6, 0F, 50F},
+        {"deck-playback", -3.45, 1.3, -0.4, 0F, 55F}, {"deck-keypad", -4.6, 1.5, -0.6, 0F, 55F},
+        {"deck-wheel", -5.65, 1.3, -0.4, 0F, 55F}, {"deck-whole", -3.0, 3.6, -3.4, 0F, 40F}};
 
     /** {@code -Pdocshots=true}: after the self-test, one screenshot per deck area and per display (doc-*.png). */
     private static void docShots(Minecraft mc, net.minecraft.server.MinecraftServer server) {
@@ -1043,7 +1043,7 @@ public final class SelfTest {
         double u = (DeskLayout.S1_U0 + DeskLayout.S1_U1) / 2;
         double d = DeskLayout.SCR_D0 + DeskLayout.SCR_DD * s - DeskLayout.SCR_DH * dist;
         double h = DeskLayout.SCR_H0 + DeskLayout.SCR_DH * s + DeskLayout.SCR_DD * dist;
-        pl.teleportTo(server.overworld(), 1 - u / 16, y + h / 16 - pl.getEyeHeight(), d / 16, 0F, (float) DeskLayout.TILT_DEG);
+        pl.teleportTo(server.overworld(), 1 - (u + DeskLayout.WING) / 16, y + h / 16 - pl.getEyeHeight(), d / 16, 0F, (float) DeskLayout.TILT_DEG);
     }
 
     /** As {@link #faceMonitor}, on monitor 2. */
@@ -1054,7 +1054,7 @@ public final class SelfTest {
         double u = (DeskLayout.S2_U0 + DeskLayout.S2_U1) / 2;
         double d = DeskLayout.SCR_D0 + DeskLayout.SCR_DD * s - DeskLayout.SCR_DH * dist;
         double h = DeskLayout.SCR_H0 + DeskLayout.SCR_DH * s + DeskLayout.SCR_DD * dist;
-        pl.teleportTo(server.overworld(), 1 - u / 16, y + h / 16 - pl.getEyeHeight(), d / 16, 0F, (float) DeskLayout.TILT_DEG);
+        pl.teleportTo(server.overworld(), 1 - (u + DeskLayout.WING) / 16, y + h / 16 - pl.getEyeHeight(), d / 16, 0F, (float) DeskLayout.TILT_DEG);
     }
 
     private static DeskBlockEntity desk(ServerLevel level) {
@@ -1075,9 +1075,9 @@ public final class SelfTest {
 
     /** A real click of the first player (crosshair ray from in front of the desk) on point (x, s) of monitor {@code mm}. */
     private static void mlClick(ServerLevel level, DeskBlockEntity d, ServerPlayer pl, int mm, double x, double sv) {
-        double u = DeskLayout.monitorU0(mm) + x;
+        double u = DeskLayout.gx(mm, x);
         double dd = DeskLayout.SCR_D0 + DeskLayout.SCR_DD * sv, hh = DeskLayout.SCR_H0 + DeskLayout.SCR_DH * sv;
-        var target = new net.minecraft.world.phys.Vec3(1 - u / 16, y + hh / 16, dd / 16);
+        var target = new net.minecraft.world.phys.Vec3(1 - (u + DeskLayout.WING) / 16, y + hh / 16, dd / 16);
         pl.teleportTo(level, target.x, y, -1.5, 0F, 0F);
         pl.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, target);
         var h = DeskBlock.hitFor(d, pl);
@@ -1143,7 +1143,7 @@ public final class SelfTest {
         var state = StageDesk.SDX.defaultBlockState().setValue(DeskBlock.FACING, Direction.NORTH);
         level.setBlock(at, state, 3);
         DeskBlock.place(level, at, state);
-        expect("SD-X places eight blocks across", level.getBlockState(at.west(7)).is(StageDesk.SDX) && level.getBlockState(at.west(7).south(2).above()).is(StageDesk.SDX));
+        expect("SD-X places ten blocks across (eight of deck between two wings)", level.getBlockState(at.west(9)).is(StageDesk.SDX) && level.getBlockState(at.west(9).south(2).above()).is(StageDesk.SDX));
         DeskBlockEntity x = level.getBlockEntity(at) instanceof DeskBlockEntity b ? b : null;
         expect("SD-X has the desk block entity and is an SD-X", x != null && x.sdx() && !desk(level).sdx());
         if (x == null) {
@@ -1153,7 +1153,7 @@ public final class SelfTest {
         e.faderMode = 3;
         // clicks from an eye in the world, straight down onto a control or ahead onto the panel
         java.util.function.BiFunction<double[], double[], DeskLayout.Hit> ray = (eye, v) -> DeskBlock.hitFor(x,
-                new net.minecraft.world.phys.Vec3(at.getX() + 1 - eye[0] / 16, at.getY() + eye[2] / 16, at.getZ() + eye[1] / 16),
+                new net.minecraft.world.phys.Vec3(at.getX() + 1 - (eye[0] + DeskLayout.WING) / 16, at.getY() + eye[2] / 16, at.getZ() + eye[1] / 16),
                 new net.minecraft.world.phys.Vec3(-v[0], v[2], v[1]));
         java.util.function.BiFunction<Double, Double, DeskLayout.Hit> down = (u, dd) -> ray.apply(new double[] {u, dd, 30}, new double[] {0, 0, -1});
         DeskLayout.Hit h = down.apply(dev.tonyd365.stagedesk.desk.SdxLayout.TK_U0[0] + 1, dev.tonyd365.stagedesk.desk.SdxLayout.TK_D1 - 1.9);
@@ -1179,11 +1179,11 @@ public final class SelfTest {
         expect("SD-X large encoder 1", h != null && h.kind().equals("enc") && h.index() == 0);
         h = ray.apply(new double[] {30, 10, 24}, new double[] {0, 1, 0.1});
         expect("SD-X click ahead hits monitor 1", h != null && !h.kind().equals("fader") && !h.kind().equals("key") && !h.kind().equals("target"));
-        h = ray.apply(new double[] {124, 10, 22}, new double[] {0, 1, 0.1});
+        h = ray.apply(new double[] {dev.tonyd365.stagedesk.desk.SdxLayout.SCR_DU + dev.tonyd365.stagedesk.desk.SdxLayout.SCR_K * (dev.tonyd365.stagedesk.desk.SdxLayout.STRIP_U0 + dev.tonyd365.stagedesk.desk.SdxLayout.STRIP_U1) / 2, 10, 22}, new double[] {0, 1, 0.1});
         expect("SD-X panel target column", h != null && (h.kind().equals("target") || h.kind().equals("tkpage")) && h.index() == 3);
-        expect("SD-X top row of parts placed", level.getBlockState(at.west(7).south(2).above(2)).is(StageDesk.SDX));
+        expect("SD-X top row of parts placed", level.getBlockState(at.west(9).south(2).above(2)).is(StageDesk.SDX));
         // look at it for the screenshot
-        level.getServer().getPlayerList().getPlayers().get(0).teleportTo(level, at.getX() - 3.0, y + 3.6, at.getZ() - 4.4, 0F, 34F);
+        level.getServer().getPlayerList().getPlayers().get(0).teleportTo(level, at.getX() - 4.0, y + 4.4, at.getZ() - 6.6, 0F, 34F);
     }
 
     private static void build(ServerLevel level) {
@@ -1343,7 +1343,7 @@ public final class SelfTest {
         DeskBlock.apply(d, new DeskLayout.Hit("key", 0, "BO", 0));
         DeskBlock.apply(d, new DeskLayout.Hit("gm", 0, null, 100));
         // a click on the tilted display: eye in front of the desk, aimed at the middle of the third tile
-        double tu = DeskLayout.S1_U0 + DeskLayout.colX(e, 0, 2) + DeskLayout.tileW(e, 0) / 2, ts = DeskLayout.GRID_TOP - 0.5;
+        double tu = DeskLayout.gx(0, DeskLayout.colX(e, 0, 2) + DeskLayout.tileW(e, 0) / 2), ts = DeskLayout.GRID_TOP - 0.5;
         double td = DeskLayout.SCR_D0 + DeskLayout.SCR_DD * ts, th = DeskLayout.SCR_H0 + DeskLayout.SCR_DH * ts;
         DeskLayout.Hit hit = DeskLayout.ray(20, -12, 26, tu - 20, td + 12, th - 26, e, 0);
         expect("Monitor hit -> channel 3", hit != null && hit.kind().equals("grid") && hit.index() == 2);
@@ -1366,7 +1366,7 @@ public final class SelfTest {
         expect("Close Patch tab -> live", !e.patchMode && e.displays.current(1) == dev.tonyd365.stagedesk.desk.Displays.PSD);
         // Eos fader cards: ten a bank (the third bank holds faders 21-30), the track's middle is 50 %
         double fb = dev.tonyd365.stagedesk.ui.Tabs.area(1)[2] + 0.2, ft = DeskLayout.CONTENT_S1 - 0.2;
-        double fs = fb + 1.2 + (ft - fb - 1.2 - dev.tonyd365.stagedesk.ui.Tabs.FD_HEAD) / 2, fx = DeskLayout.S2_U0 + 7.2 + 4.5 * 2.72;
+        double fs = fb + 1.2 + (ft - fb - 1.2 - dev.tonyd365.stagedesk.ui.Tabs.FD_HEAD) / 2, fx = DeskLayout.gx(1, 7.2 + 4.5 * 2.72);
         DeskLayout.Hit fh = DeskLayout.screen(fx, fs, e);
         expect("Faders display hidden until opened", fh != null && !fh.kind().equals("fader"));
         e.displays.open(1, dev.tonyd365.stagedesk.desk.Displays.FADERS);
@@ -1654,11 +1654,11 @@ public final class SelfTest {
             pl.teleportTo(level, -1.5, y, -1.0, 0F, 0F);
             var cp = dev.tonyd365.stagedesk.desk.ColorPicker.class;
             double[] chm = chartRect(e, 0);
-            double gu = DeskLayout.S1_U0 + (chm[0] + chm[1]) / 2;
+            double gu = DeskLayout.gx(0, (chm[0] + chm[1]) / 2);
             double gsv = (chm[2] + chm[3]) / 2;
             double dd = DeskLayout.SCR_D0 + DeskLayout.SCR_DD * gsv, hh = DeskLayout.SCR_H0 + DeskLayout.SCR_DH * gsv;
             // desk faces north at x 0..-5: panel u -> world x = 1 - u/16, depth -> z = d/16
-            var target = new net.minecraft.world.phys.Vec3(1 - gu / 16, y + hh / 16, dd / 16);
+            var target = new net.minecraft.world.phys.Vec3(1 - (gu + DeskLayout.WING) / 16, y + hh / 16, dd / 16);
             pl.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, target);
             var pick = pl.pick(pl.isCreative() ? 5 : 4.5, 1F, false);
             boolean onDesk = pick instanceof net.minecraft.world.phys.BlockHitResult bh && level.getBlockState(bh.getBlockPos()).getBlock() instanceof DeskBlock;
@@ -1685,7 +1685,7 @@ public final class SelfTest {
         double[] chr = chartRect(e, 0);
         double gx = chr[0] + 0.64 / dev.tonyd365.stagedesk.desk.ColorPicker.XMAX * (chr[1] - chr[0]);
         double gs = chr[2] + 0.33 / dev.tonyd365.stagedesk.desk.ColorPicker.YMAX * (chr[3] - chr[2]);
-        DeskLayout.Hit ch = DeskLayout.screen(DeskLayout.S1_U0 + gx, gs, e);
+        DeskLayout.Hit ch = DeskLayout.screen(DeskLayout.gx(0, gx), gs, e);
         expect("Color Picker chart hit", ch != null && ch.kind().equals("cpick"));
         DeskBlock.apply(d, ch);
         expect("Picking red on the chart", e.progP[0][dev.tonyd365.stagedesk.desk.DeskEngine.RED] == 100 && e.progP[0][dev.tonyd365.stagedesk.desk.DeskEngine.GREEN] < 15);
@@ -1700,7 +1700,7 @@ public final class SelfTest {
         expect("Square curve: 50% -> DMX 64", Byte.toUnsignedInt(e.dmx()[29]) == Math.round(25 * 255 / 100F));
         e.curve[29] = 0;
         e.displays.open(1, dev.tonyd365.stagedesk.desk.Displays.SHEET);
-        DeskLayout.Hit sh = DeskLayout.screen(DeskLayout.S2_U0 + 1 + 4.5 * DeskLayout.SHEET_W, DeskLayout.SHEET_TOP - 1, e);
+        DeskLayout.Hit sh = DeskLayout.screen(DeskLayout.gx(1, 1 + 4.5 * DeskLayout.SHEET_W), DeskLayout.SHEET_TOP - 1, e);
         expect("Layout sheet hit -> chan 5", sh != null && sh.kind().equals("grid") && sh.index() == 4);
         e.displays.close(1, e.displays.active[1]);
         e.displays.close(1, e.displays.active[1]);
@@ -1805,13 +1805,13 @@ public final class SelfTest {
         keys(d, "DEL SUB 5 ENTER ENTER");
         keys(d, "SNEAK 0 ENTER");
         // milestone 12: the look of the reference: softkeys under monitor 2's command line, encoders in ML Controls
-        DeskLayout.Hit skh = DeskLayout.screen(DeskLayout.S2_U0 + 46.0 / 6 * 5.5, (DeskLayout.SOFT_S0 + DeskLayout.SOFT_S1) / 2 + DeskLayout.FB_H, e);
+        DeskLayout.Hit skh = DeskLayout.screen(DeskLayout.gx(1, 46.0 / 6 * 5.5), (DeskLayout.SOFT_S0 + DeskLayout.SOFT_S1) / 2 + DeskLayout.FB_H, e);
         expect("Monitor 2 bottom row: six softkeys across the full width, no More SK cell", skh != null && skh.kind().equals("soft") && skh.index() == 5);
-        DeskLayout.Hit skh1 = DeskLayout.screen(DeskLayout.S2_U0 + 46.0 / 7 * 0.5, (DeskLayout.SOFT_S0 + DeskLayout.SOFT_S1) / 2 + DeskLayout.FB_H, e);
+        DeskLayout.Hit skh1 = DeskLayout.screen(DeskLayout.gx(1, 46.0 / 7 * 0.5), (DeskLayout.SOFT_S0 + DeskLayout.SOFT_S1) / 2 + DeskLayout.FB_H, e);
         expect("Monitor 2 bottom row: S1 softkey", skh1 != null && skh1.kind().equals("soft"));
         e.displays.open(1, dev.tonyd365.stagedesk.desk.Displays.MLCTRL);
         var shutterKey = DeskLayout.mlCells(e, 1).stream().filter(c -> c.kind().equals("rail") && c.page() == 3).findFirst().orElseThrow();
-        DeskLayout.Hit eh = DeskLayout.screen(DeskLayout.S2_U0 + (shutterKey.x0() + shutterKey.x1()) / 2, (shutterKey.s0() + shutterKey.s1()) / 2, e);
+        DeskLayout.Hit eh = DeskLayout.screen(DeskLayout.gx(1, (shutterKey.x0() + shutterKey.x1()) / 2), (shutterKey.s0() + shutterKey.s1()) / 2, e);
         expect("ML Controls has Eos's category keys down the left (Shutter last)", eh != null && eh.kind().equals("mlrail") && eh.index() == 3);
         {
             // ML Controls tools, virtual Strobe / Iris, Sub Label, Group view and old-show migration
@@ -1835,7 +1835,7 @@ public final class SelfTest {
             if (zoomStrip.isPresent()) {
                 var c = zoomStrip.get();
                 double[] z = DeskLayout.stripZones(c);
-                DeskLayout.Hit mx = DeskLayout.screen(DeskLayout.S2_U0 + (c.x0() + c.x1()) / 2, (z[1] + z[2]) / 2, e);
+                DeskLayout.Hit mx = DeskLayout.screen(DeskLayout.gx(1, (c.x0() + c.x1()) / 2), (z[1] + z[2]) / 2, e);
                 expect("Strip Max button", mx != null && mx.kind().equals("mlset") && mx.value() == 100);
             }
             // real clicks (the crosshair ray, as in game) on the ML Controls of both monitors: the Pan / Tilt tool, strips and header buttons
@@ -2372,13 +2372,13 @@ public final class SelfTest {
             keys(d, "AT 2 5 ENTER");
             expect("CIA parameter: 1 {Red} At 25", e.progP[0][dev.tonyd365.stagedesk.desk.DeskEngine.RED] == 25);
             e.ciaEnc = false;
-            DeskLayout.Hit ib = DeskLayout.screen(DeskLayout.S2_U0 + DeskLayout.CIA_GX0 + DeskLayout.CIA_GPITCH + 0.5, DeskLayout.CIA_S1 - 0.05 - 5 * DeskLayout.CIA_GROW - 0.5, e);
+            DeskLayout.Hit ib = DeskLayout.screen(DeskLayout.gx(1, DeskLayout.CIA_GX0 + DeskLayout.CIA_GPITCH + 0.5), DeskLayout.CIA_S1 - 0.05 - 5 * DeskLayout.CIA_GROW - 0.5, e);
             expect("CIA Browser: the Intens key picks a category", ib != null && ib.kind().equals("ciacat") && ib.index() == 0);
             e.ciaEnc = true;
-            DeskLayout.Hit catH = DeskLayout.screen(DeskLayout.S2_U0 + 2 * ((DeskLayout.CIA_ENC_X0 - 2.6) / 6) + 1, DeskLayout.CIA_S1 - 0.5, e);
+            DeskLayout.Hit catH = DeskLayout.screen(DeskLayout.gx(1, 2 * ((DeskLayout.CIA_ENC_X0 - 2.6) / 6) + 1), DeskLayout.CIA_S1 - 0.5, e);
             expect("CIA category key: Color", catH != null && catH.kind().equals("encpage") && catH.index() == 2);
             DeskBlock.apply(d, catH);
-            DeskLayout.Hit plus = DeskLayout.screen(DeskLayout.S2_U0 + DeskLayout.CIA_ENC_X0 + (46 - DeskLayout.CIA_ENC_X0) / 4 * 0.75, DeskLayout.CIA_S0 + 1.4, e);
+            DeskLayout.Hit plus = DeskLayout.screen(DeskLayout.gx(1, DeskLayout.CIA_ENC_X0 + (46 - DeskLayout.CIA_ENC_X0) / 4 * 0.75), DeskLayout.CIA_S0 + 1.4, e);
             expect("CIA encoder 1 [+]", plus != null && plus.kind().equals("enc") && plus.index() == 0 && plus.value() > 0);
             DeskBlock.apply(d, plus);
             expect("Encoder + raises Red", e.progP[0][dev.tonyd365.stagedesk.desk.DeskEngine.RED] == 30);
@@ -2458,7 +2458,7 @@ public final class SelfTest {
             e.preheat[390] = 0;
             // [Data] & category key: collapse a table category
             e.dataLatched = true;
-            DeskLayout.Hit fold = DeskLayout.screen(DeskLayout.S2_U0 + 2 * (DeskLayout.CIA_ENC_X0 / 6) + 1, DeskLayout.CIA_S1 - 0.5, e);
+            DeskLayout.Hit fold = DeskLayout.screen(DeskLayout.gx(1, 2 * (DeskLayout.CIA_ENC_X0 / 6) + 1), DeskLayout.CIA_S1 - 0.5, e);
             expect("With Data latched a category key folds", fold != null && fold.kind().equals("catfold"));
             DeskBlock.apply(d, fold);
             expect("Color collapsed: no colour columns", e.collapsedCats == 2
@@ -2958,12 +2958,12 @@ public final class SelfTest {
                 .allMatch(x -> DisplayRenderer.GLYPHS.containsKey(DisplayRenderer.GLYPH_OF.get(x.tab()))));
         // Layout Sheet edit, Pixel Map edit, user colour path
         e.displays.open(1, dev.tonyd365.stagedesk.desk.Displays.SHEET);
-        DeskLayout.Hit lh = DeskLayout.screen(DeskLayout.S2_U0 + 10, DeskLayout.SHEET_TOP + 1, e);
+        DeskLayout.Hit lh = DeskLayout.screen(DeskLayout.gx(1, 10), DeskLayout.SHEET_TOP + 1, e);
         expect("Layout Sheet title toggles edit", lh != null && lh.kind().equals("ledit"));
         DeskBlock.apply(d, lh);
         e.tokens.clear();
         keys(d, "CHAN 5 ENTER");
-        DeskLayout.Hit mh = DeskLayout.screen(DeskLayout.S2_U0 + 1 + 0.5 * DeskLayout.SHEET_W, DeskLayout.SHEET_TOP - 0.5, e);
+        DeskLayout.Hit mh = DeskLayout.screen(DeskLayout.gx(1, 1 + 0.5 * DeskLayout.SHEET_W), DeskLayout.SHEET_TOP - 0.5, e);
         expect("Edit mode tap is a Magic Sheet edit", mh != null && mh.kind().equals("msedit") && mh.index() == 0);
         DeskBlock.apply(d, mh);
         expect("Chan 5 moved to cell 1, chan 1 swapped out", e.sheetCell[4] == 0 && e.sheetCell[0] == 4);
@@ -2996,11 +2996,11 @@ public final class SelfTest {
         e.groups.remove(71);
         e.layoutEdit = false;
         keys(d, "CHAN 5 ENTER");
-        DeskLayout.Hit gh = DeskLayout.screen(DeskLayout.S2_U0 + 1 + 0.5 * DeskLayout.SHEET_W, DeskLayout.SHEET_TOP - 0.5, e);
+        DeskLayout.Hit gh = DeskLayout.screen(DeskLayout.gx(1, 1 + 0.5 * DeskLayout.SHEET_W), DeskLayout.SHEET_TOP - 0.5, e);
         expect("Out of edit, cell 1 selects chan 5", gh != null && gh.kind().equals("grid") && gh.index() == 4);
         e.displays.open(1, dev.tonyd365.stagedesk.desk.Displays.PIXPREVIEW);
         e.layoutEdit = true;
-        DeskBlock.apply(d, DeskLayout.screen(DeskLayout.S2_U0 + 1 + 3.5 * DeskLayout.PIX_W, DeskLayout.SHEET_TOP - 0.5, e));
+        DeskBlock.apply(d, DeskLayout.screen(DeskLayout.gx(1, 1 + 3.5 * DeskLayout.PIX_W), DeskLayout.SHEET_TOP - 0.5, e));
         expect("Pixel Map edit moves chan 5 to cell 4", e.pixCell[4] == 3 && e.pixCell[3] == 4);
         e.layoutEdit = false;
         e.cpPicked = new float[] {0, 100, 0};

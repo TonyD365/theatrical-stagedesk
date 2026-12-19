@@ -463,7 +463,7 @@ final class EngineTests7 {
         e.openTypePick(0, 4, 0);
         expect("PK-1 the picker opens on the channel, the current type in view", e.pickMon == 0 && e.pickCh == 4 && e.pickCurrent() == e.type[4]);
         double rows0 = DeskLayout.PK_TOP - DeskLayout.PK_HEAD;
-        var h = DeskLayout.screen(DeskLayout.monitorU0(0) + 20, rows0 - 0.5 * DeskLayout.PK_ROW, e);
+        var h = DeskLayout.screen(DeskLayout.gx(0, 20), rows0 - 0.5 * DeskLayout.PK_ROW, e);
         expect("PK-2b the mouse wheel and a drag reach the picker rows in game and on the web page", h != null && DeskHud.scrollable(h)
                 && DeskHud.scrollable(new DeskLayout.Hit("tpscroll", 0, null, 0)));
         expect("PK-2c every ML Controls area takes the wheel", java.util.stream.Stream.of("mlwheel", "mlrail", "mlhome", "mlbtn", "mlset", "mlslide", "mltool", "mlall", "mlfold", "mlact")
@@ -473,7 +473,7 @@ final class EngineTests7 {
         e.pickType(pick);
         expect("PK-3 picking sets the type, closes the picker and says so", e.type[4] == pick && e.pickMon < 0 && e.message.startsWith("Chan 5: " + DeskEngine.LIBRARY.get(pick).name()));
         e.openTypePick(1, 4, 0);
-        var out = DeskLayout.screen(DeskLayout.monitorU0(1) + 1, 10, e);
+        var out = DeskLayout.screen(DeskLayout.gx(1, 1), 10, e);
         expect("PK-4 a tap outside closes", out != null && out.kind().equals("tpclose"));
         e.pickScroll(1000);
         expect("PK-5 scrolling stops at the end", e.pickFirst == Math.max(0, n - DeskEngine.PICK_ROWS));

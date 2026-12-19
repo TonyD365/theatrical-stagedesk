@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import dev.tonyd365.stagedesk.StageDesk;
+import dev.tonyd365.stagedesk.desk.DeskLayout;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.LightTexture;
@@ -125,6 +126,7 @@ public final class PanelDraw {
         pose.translate(0.5, 0, 0.5);
         pose.mulPose(Axis.YP.rotationDegrees(180F - facing.toYRot()));
         pose.translate(-0.5, 0, -0.5);
+        pose.translate(-DeskLayout.WING / 16, 0, 0); // the deck stands one wing in from the grid's left edge
         return new PanelDraw(pose, buffers);
     }
 

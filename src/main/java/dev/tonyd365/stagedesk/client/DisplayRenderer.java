@@ -40,6 +40,13 @@ final class DisplayRenderer {
     private static int curM;
     private static Tabs.Table curTable;
     private static double u0;
+    /** The glass is wider than the layout (x runs 0-46 in layout units, KX real units each): text keeps its size, so a string is
+     * {@code tw} wide in layout units, and every position below is stretched on its way to the glass. */
+    private static final double K = DeskLayout.KX;
+
+    private static double tw(String t, double size) {
+        return PanelDraw.width(t, size) / K;
+    }
 
     /** Clip rectangle {x0, x1, s0, s1} in final panel coordinates (null: none): every primitive below intersects with it, so
      * a tab can never draw over the tab bar, command line, softkeys or CIA. */
@@ -56,7 +63,7 @@ final class DisplayRenderer {
                 return;
             }
         }
-        p.face(u0 + x0, u0 + x1, s0, s1, z, rgb, FB);
+        p.face(u0 + x0 * K, u0 + x1 * K, s0, s1, z, rgb, FB);
     }
 
     private static void rect(double x0, double x1, double s0, double s1, int rgb) {
@@ -65,14 +72,14 @@ final class DisplayRenderer {
 
     /** A smooth stroke (icons), in front of fills; not clipped (icons sit in the chrome). */
     private static void ln(double xa, double sa, double xb, double sb, double w, int rgb) {
-        p.line(u0 + xa, sa, u0 + xb, sb, w, Z - 0.02, rgb, FB);
+        p.line(u0 + xa * K, sa, u0 + xb * K, sb, w, Z - 0.02, rgb, FB);
     }
 
     /** A circle outline from short strokes. */
     private static void ring(double cx, double cy, double r, double w, int rgb) {
         for (int i = 0; i < 20; i++) {
             double a0 = i * Math.PI / 10, a1 = (i + 1) * Math.PI / 10;
-            ln(cx + Math.cos(a0) * r, cy + Math.sin(a0) * r, cx + Math.cos(a1) * r, cy + Math.sin(a1) * r, w, rgb);
+            ln(cx + Math.cos(a0) * r / K, cy + Math.sin(a0) * r, cx + Math.cos(a1) * r / K, cy + Math.sin(a1) * r, w, rgb);
         }
     }
 
@@ -91,7 +98,7 @@ final class DisplayRenderer {
     private static double[] clip, clip2;
 
     private static boolean under(double[] c, String t, double x, double sTop, double size) {
-        return c != null && x < c[1] && x + PanelDraw.width(t, size) > c[0] && sTop > c[2] && sTop - size < c[3];
+        return c != null && x < c[1] && x + tw(t, size) > c[0] && sTop > c[2] && sTop - size < c[3];
     }
 
     /** The colour of this desk as an sACN source in the Output Viewer. */
@@ -107,19 +114,19 @@ final class DisplayRenderer {
             if (top > cr[3] + 0.05 || top - fs < cr[2] - 0.2 * fs || x < cr[0] - 0.01 || x > cr[1]) {
                 return;
             }
-            while (t.length() > 1 && x + PanelDraw.width(t, fs) > cr[1] + 0.01) {
+            while (t.length() > 1 && x + tw(t, fs) > cr[1] + 0.01) {
                 t = t.substring(0, t.length() - 1);
             }
         }
-        p.frontText(t, u0 + x, top, TZ, fs, argb);
+        p.frontText(t, u0 + x * K, top, TZ, fs, argb);
     }
 
     private static void textC(String t, double x0, double x1, double sTop, double size, int argb) {
-        text(t, (x0 + x1) / 2 - PanelDraw.width(t, size) / 2, sTop, size, argb);
+        text(t, (x0 + x1) / 2 - tw(t, size) / 2, sTop, size, argb);
     }
 
     private static void textR(String t, double x1, double sTop, double size, int argb) {
-        text(t, x1 - PanelDraw.width(t, size), sTop, size, argb);
+        text(t, x1 - tw(t, size), sTop, size, argb);
     }
 
     /** One monitor's glass as shapes for the web mirror (x across from its left edge, s up): what {@link #draw} draws. */
@@ -165,7 +172,7 @@ final class DisplayRenderer {
         long t = Minecraft.getInstance().level == null ? 0 : (Minecraft.getInstance().level.getDayTime() + 6000) % 24000;
         keypadIcon(41.5, (TOP_S0 + GLASS_S1) / 2);
         textR(String.format("%d:%02d", t / 1000, (t % 1000) * 60 / 1000), 45.6, GLASS_S1 - 0.2, 0.46, 0xFFFFFFFF);
-        p.box(u0, u0 + 46, Z - 0.012, Z, TOP_S0 - 0.04, TOP_S0, blue ? 0x82B4FF : 0xC78B07, FB);
+        p.box(u0, u0 + 46 * K, Z - 0.012, Z, TOP_S0 - 0.04, TOP_S0, blue ? 0x82B4FF : 0xC78B07, FB);
         // everything a tab draws stays inside the area between the top bar and the tab bar
         double[] area = Tabs.area(m);
         cr = new double[] {area[0], area[1], area[2], area[3]};
@@ -350,8 +357,8 @@ final class DisplayRenderer {
             }
             String detail = ft.slots().length + "ch" + (ft.mode().isEmpty() ? "" : " " + ft.mode());
             menuText((i + 1) + "  " + ft.name(), x0 + 0.5, s1 - 0.05, i == cur ? (0xFF000000 | EOS_AMBER) : 0xFFE6E6EA);
-            double w = PanelDraw.width(detail, 0.42);
-            p.frontText(detail, u0 + bx - 0.4 - w, s1 - 0.45, -0.115, 0.42, 0xFF9A9CA3);
+            double w = tw(detail, 0.42);
+            p.frontText(detail, u0 + (bx - 0.4 - w) * K, s1 - 0.45, -0.115, 0.42, 0xFF9A9CA3);
         }
         if (n > vis) {
             double top = rows0, h = vis * DeskLayout.PK_ROW;
@@ -405,7 +412,7 @@ final class DisplayRenderer {
         ring(cx, cy, 0.11, 0.06, rgb);
         for (int i = 0; i < 8; i++) {
             double a = i * Math.PI / 4;
-            ln(cx + Math.cos(a) * 0.12, cy + Math.sin(a) * 0.12, cx + Math.cos(a) * 0.2, cy + Math.sin(a) * 0.2, 0.07, rgb);
+            ln(cx + Math.cos(a) * 0.12 / K, cy + Math.sin(a) * 0.12, cx + Math.cos(a) * 0.2 / K, cy + Math.sin(a) * 0.2, 0.07, rgb);
         }
     }
 
@@ -492,12 +499,12 @@ final class DisplayRenderer {
     }
 
     private static void menuText(String t, double x, double s1, int argb) {
-        p.frontText(fit(t, 0.42, 20), u0 + x, s1 - 0.4, -0.115, 0.42, argb);
+        p.frontText(fit(t, 0.42, 20), u0 + x * K, s1 - 0.4, -0.115, 0.42, argb);
     }
 
     private static void menuTextC(String t, double x0, double x1, double s1) {
-        double w = PanelDraw.width(t, 0.38);
-        p.frontText(t, u0 + (x0 + x1) / 2 - w / 2, s1 - 0.4, -0.115, 0.38, 0xFFE6E6EA);
+        double w = tw(t, 0.38);
+        p.frontText(t, u0 + ((x0 + x1) / 2 - w / 2) * K, s1 - 0.4, -0.115, 0.38, 0xFFE6E6EA);
     }
 
     /** Eos fader status bar (Element 2 L1 workbook p.6): the forty faders the Fader Mode Switch puts on the deck, two rows of
@@ -575,7 +582,7 @@ final class DisplayRenderer {
     }
 
     static String fit(String s, double size, double width) {
-        while (s.length() > 1 && PanelDraw.width(s, size) > width) {
+        while (s.length() > 1 && tw(s, size) > width) {
             s = s.substring(0, s.length() - 1);
         }
         return s;
@@ -670,7 +677,7 @@ final class DisplayRenderer {
             DeskEngine.Cue ac = e.blind && e.blindKind.equals("CUE") ? e.blindCues().get(e.blindKey) : e.blind ? null : e.playCue();
             if (ac != null && e.prog[ch] < 0 && ac.autoBlk[ch * (DeskEngine.NP + 1)] && ac.expl[ch]) {
                 // an AutoBlock: white with an underscore
-                double w = PanelDraw.width(v, (ref >= 0 ? 0.36 : 0.43) * z), cx = (x0 + x1) / 2;
+                double w = tw(v, (ref >= 0 ? 0.36 : 0.43) * z), cx = (x0 + x1) / 2;
                 rect(cx - w / 2, cx + w / 2, s1 - 0.68 * z - 0.42 * z, s1 - 0.68 * z - 0.38 * z, 0xFFFFFFFF);
             }
         }
@@ -707,7 +714,7 @@ final class DisplayRenderer {
         }
         // CP2: "c" a color path on the channel: red while set by hand (until recorded), blue once in the cue that is playing
         if (e.progPath[ch] != 0 || e.pathInCue(ch)) {
-            text("c", x0 + 0.15 + (flags.isEmpty() ? 0 : PanelDraw.width(flags, 0.3 * z) + 0.05), s1 - 0.66 * z, 0.3 * z, e.progPath[ch] != 0 ? C_MANUAL : C_UP);
+            text("c", x0 + 0.15 + (flags.isEmpty() ? 0 : tw(flags, 0.3 * z) + 0.05), s1 - 0.66 * z, 0.3 * z, e.progPath[ch] != 0 ? C_MANUAL : C_UP);
         }
         if (!DeskLayout.tall(e, ch) || s1 - s0 < 2.6 * z) {
             return; // intensity only, or the 100 Channel Display Mode's short rows
@@ -913,7 +920,7 @@ final class DisplayRenderer {
     /** Eos-style small button: dark grey with a lighter edge. */
     private static void mlBtn(String t, double x0, double x1, double s0, double s1, boolean lit) {
         fl(1, x0, x1, s0, s1, lit ? EOS_AMBER : EOS_EDGE, lit ? 0x3A2810 : EOS_PANEL);
-        double size = Math.min(0.42, 0.42 * (x1 - x0 - 0.25) / Math.max(0.01, PanelDraw.width(t, 0.42)));
+        double size = Math.min(0.42, 0.42 * (x1 - x0 - 0.25) / Math.max(0.01, tw(t, 0.42)));
         textC(t, x0, x1, s1 - (s1 - s0) / 2 + size / 2, size, lit ? ORANGE : TXT);
     }
 
@@ -1206,7 +1213,7 @@ final class DisplayRenderer {
             String cn = cells[0];
             text(fit(cn, 0.5, x[1] - x[0] - 0.4), x[0] + 0.3, mid + 0.26, 0.5, isCur ? (running ? 0xFFFFFFFF : 0xFF2A2200) : 0xFFF4F4F8);
             if (!c.parts.isEmpty()) {
-                text(Integer.toString(c.parts.size()), x[0] + 0.4 + PanelDraw.width(cn, 0.5), s - 0.08, 0.26, isCur ? 0xFF2A2200 : DIM); // parts
+                text(Integer.toString(c.parts.size()), x[0] + 0.4 + tw(cn, 0.5), s - 0.08, 0.26, isCur ? 0xFF2A2200 : DIM); // parts
             }
             // Int Up / Int Down: one rounded box over both columns when they are the same, else one box each
             int boxEdge = isCur ? 0xF4CC30 : 0xC8CCD8, boxFill = isCur ? 0x2C2B20 : 0x101016;
@@ -1244,12 +1251,12 @@ final class DisplayRenderer {
                 }
                 if (under && !t.isEmpty()) {
                     // underlined: an AutoBlock the system applied
-                    double tw = PanelDraw.width(t, 0.62), cx = (x[i] + x[i + 1]) / 2;
+                    double tw = tw(t, 0.62), cx = (x[i] + x[i + 1]) / 2;
                     rl(5, cx - tw / 2, cx + tw / 2, mid - 0.4, mid - 0.34, 0xF4F4F8);
                 }
             }
             if (pend != null && k == pend && !isCur) {
-                text("pending", b.x1 - 0.2 - PanelDraw.width("pending", 0.26), s - 0.08, 0.26, DIM);
+                text("pending", b.x1 - 0.2 - tw("pending", 0.26), s - 0.08, 0.26, DIM);
             }
         });
         // Eos PSD foot: "Master:" with the list and its master level, and on the right the current and the next cue
@@ -1674,10 +1681,10 @@ final class DisplayRenderer {
             }
             String mode = e.trackMode ? "Tracking" : "Cue Only";
             text(mode, 0.15, top, 0.32, ORANGE);
-            double hx = 0.15 + PanelDraw.width(mode, 0.32);
+            double hx = 0.15 + tw(mode, 0.32);
             if (manualAny(e)) {
                 text(" | ", hx, top, 0.36, 0xFF7D7382);
-                text("Manual Channels", hx + PanelDraw.width(" | ", 0.36), top, 0.36, C_MANUAL);
+                text("Manual Channels", hx + tw(" | ", 0.36), top, 0.36, C_MANUAL);
             }
             if (e.dataShown()) {
                 text("Data Latched", 30, top, 0.55, ORANGE);
@@ -1702,7 +1709,7 @@ final class DisplayRenderer {
                     + (e.flexi == 7 ? e.viewGroupName() : "");
             textR(label, 45.5, top, 0.36, 0xFFA59BAA);
             if (e.highlight) {
-                textR("Highlight   ", 45.5 - PanelDraw.width(label, 0.6), top, 0.6, ORANGE);
+                textR("Highlight   ", 45.5 - tw(label, 0.6), top, 0.6, ORANGE);
             }
         });
         PAINTERS.put("chanStrip", (e, b) -> {
@@ -1934,16 +1941,16 @@ final class DisplayRenderer {
     private static void boxText(Box b) {
         String t = b.text;
         double size = b.size, w = b.x1 - b.x0;
-        if (b.shrink && PanelDraw.width(t, size) > w) {
-            size = Math.max(0.2, size * w / PanelDraw.width(t, size));
+        if (b.shrink && tw(t, size) > w) {
+            size = Math.max(0.2, size * w / tw(t, size));
         }
-        if (PanelDraw.width(t, size) > w) {
-            while (t.length() > 1 && PanelDraw.width(t + "..", size) > w) {
+        if (tw(t, size) > w) {
+            while (t.length() > 1 && tw(t + "..", size) > w) {
                 t = t.substring(0, t.length() - 1);
             }
             t += "..";
         }
-        double tw = PanelDraw.width(t, size);
+        double tw = tw(t, size);
         double x = b.align == 1 ? (b.x0 + b.x1) / 2 - tw / 2 : b.align == 2 ? b.x1 - tw : b.x0;
         text(t, x, b.s1, size, 0xFF000000 | b.color);
     }
@@ -2027,7 +2034,7 @@ final class DisplayRenderer {
             String mode = e.patchMode ? "Patch Channel: " : e.groupMode ? (e.groupEdit > 0 ? "BLIND: Group " + e.groupEdit + "  " : "BLIND: ") : e.blind ? "BLIND: " : "LIVE: ";
             text(mode, 0.2, ty, 0.33, blueCmd ? 0xFF4AA8FF : ORANGE);
             String typed = CommandTyping.word(curBe);
-            text(e.commandLine() + (typed.isEmpty() ? "" : (e.commandLine().isEmpty() ? "" : " ") + typed) + (typed.contains("|") ? "" : "_"), 0.2 + PanelDraw.width(mode, 0.33),
+            text(e.commandLine() + (typed.isEmpty() ? "" : (e.commandLine().isEmpty() ? "" : " ") + typed) + (typed.contains("|") ? "" : "_"), 0.2 + tw(mode, 0.33),
                     ty, 0.33, blueCmd ? TXT : ORANGE);
             double mx = xe - 0.3;
             if (!e.message.isEmpty()) {
@@ -2274,12 +2281,12 @@ final class DisplayRenderer {
             double f = (Double) d[2], x0 = b.x0, x1 = b.x1, s0 = b.s0, s1 = b.s1;
             frame(x0, x1, s0, s1, 0x6A6C70, 0x000000);
             if (!l.isEmpty()) {
-                double w = x1 - x0, sz = Math.min(0.5, 0.9 * w / Math.max(0.01, PanelDraw.width(l, 1))), mid = (s0 + s1) / 2;
+                double w = x1 - x0, sz = Math.min(0.5, 0.9 * w / Math.max(0.01, tw(l, 1))), mid = (s0 + s1) / 2;
                 int sp = l.indexOf(' ');
                 if (sp > 0 && sz < 0.45) {
                     // a long name goes on two lines when that lets the text be bigger
                     String a = l.substring(0, sp), q = l.substring(sp + 1);
-                    double s2 = Math.min(0.5, 0.9 * w / Math.max(0.01, Math.max(PanelDraw.width(a, 1), PanelDraw.width(q, 1))));
+                    double s2 = Math.min(0.5, 0.9 * w / Math.max(0.01, Math.max(tw(a, 1), tw(q, 1))));
                     if (s2 > sz * 1.1) {
                         textC(a, x0, x1, mid + s2 * 0.95 + 0.02, s2, TXT);
                         textC(q, x0, x1, mid - 0.13, s2, TXT);
@@ -2298,7 +2305,7 @@ final class DisplayRenderer {
         PAINTERS.put("vkDrop", (e, b) -> {
             double f = (Double) b.data;
             frame(b.x0, b.x1, b.s0, b.s1, 0x3A4A66, 0x2A3A56);
-            double sz = Math.min(0.42, 0.9 * (b.x1 - b.x0) / PanelDraw.width("Keyboard Shortcuts v", 1));
+            double sz = Math.min(0.42, 0.9 * (b.x1 - b.x0) / tw("Keyboard Shortcuts v", 1));
             textC("Keyboard Shortcuts v", b.x0, b.x1, (b.s0 + b.s1) / 2 + sz * 0.45, sz, TXT);
         });
         PAINTERS.put("vkLeft", (e, b) -> {
@@ -3078,7 +3085,7 @@ final class DisplayRenderer {
                     String v = Integer.toString(all[e.patch[ch] - 1 + i] & 0xFF);
                     String more = i + 1 < n ? " +" + (n - i - 1) : "";
                     String next = sb + (i > 0 ? " " : "") + v;
-                    if (i > 0 && PanelDraw.width(next + more, 0.7) > room) {
+                    if (i > 0 && tw(next + more, 0.7) > room) {
                         break;
                     }
                     sb.append(i > 0 ? " " : "").append(v);

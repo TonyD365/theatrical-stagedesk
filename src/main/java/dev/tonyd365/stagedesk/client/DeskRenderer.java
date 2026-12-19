@@ -36,7 +36,7 @@ public class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> {
     @Override
     public void render(DeskBlockEntity be, float partial, PoseStack pose, MultiBufferSource buf, int light, int overlay) {
         // the deck and, tilted behind it, the displays
-        if (!Culling.visible(be.getBlockPos(), (be.sdx() ? SdxLayout.WIDTH : WIDTH) / 16 + 3)) {
+        if (!Culling.visible(be.getBlockPos(), (be.sdx() ? SdxLayout.WIDTH : WIDTH) / 16 + 5)) {
             return;
         }
         var cam = net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
@@ -223,7 +223,7 @@ public class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> {
         // monitors on stands behind the desk
         for (double[] m : new double[][] {{S1_U0, S1_U1}, {S2_U0, S2_U1}}) {
             double mu = (m[0] + m[1]) / 2;
-            p.box(mu - 5, mu + 5, 37, 44, 0, 0.6, 0x111214, light);
+            p.box(mu - 7, mu + 7, 37, 44, 0, 0.6, 0x111214, light);
             p.box(mu - 1.2, mu + 1.2, 40, 41.4, 0.6, 14, 0x111214, light);
         }
         // the two displays, tilted back toward the operator

@@ -10,7 +10,7 @@ more space, motorised faders, target keys and encoders. Find it in the creative 
 Everything you learn on [The desk surface](desk.md) (the keypad, softkeys, level wheel) applies here; this page
 covers what is new. The displays are on [The displays](displays.md).
 
-**Footprint:** 8 blocks wide and 3 deep: the desk is 2 blocks deep, with one more row behind it for the
+**Footprint:** 10 blocks wide and 3 deep (the 8-block deck, plus a block each side for the wide display panel to overhang): the desk is 2 blocks deep, with one more row behind it for the
 display panel. At the back it is 3 blocks high. It needs that space free to place, and breaking any part
 removes the whole desk. Clicks reach up to 8 blocks, and the server checks line of sight just as on the SD-1.
 
@@ -28,7 +28,7 @@ removes the whole desk. Clicks reach up to 8 blocks, and the server checks line 
 
 ## How to
 
-**Place it.** Stand where the front-left corner should be and place the SD-X. It needs 8 × 3 blocks free and three
+**Place it.** Stand where the front-left corner should be and place the SD-X. It needs 10 × 3 blocks free and three
 blocks of headroom ([Getting started](getting-started.md#2-get-and-place-the-desk)). Pick a DMX network in the
 dropdown at the front left of the palm rest.
 
