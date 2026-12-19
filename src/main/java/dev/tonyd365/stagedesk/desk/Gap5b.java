@@ -285,7 +285,7 @@ public final class Gap5b {
         boolean cellsUsed = false;
         for (int i = 0; i < sel.size(); i++) {
             String s = sel.get(i);
-            if (s.equals("PLUS")) {
+            if (s.equals("PLUS") || s.equals("CHAN")) {
                 continue;
             }
             if (!DeskEngine.isNumber(s)) {

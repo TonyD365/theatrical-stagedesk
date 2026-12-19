@@ -199,6 +199,13 @@ See [Patch](displays.md#patch-tab-12) for the columns, and [Getting started](get
 - **Show control events.** `Event 1 / 1 Level By Address 2 / 1 Enter` sets that address to the incoming level (`Event 1 / 1 At 50 Enter`); `Event 2 / 1 Time After Sunrise 60 Enter` triggers an hour after sunrise (the Minecraft day starts at sunrise, sunset is half a day later); `Event n / m Cue 5` goes to a cue.
 - **Displays and Setup.** `Favorite Display` (the star; also in a tab's menu) chooses the display `Displays` opens instead of the Browser; `Lock CIA`, `Collapse CIA`, `Collapse Params`, `Lock Encoders` (an encoder page key unlocks), `Flexi Encoders`, `Hide / Show About Tab`, `Next / Last Unpatched` in About Patch, `Shift + Displays` for the Magic Sheet's Limited Expand Mode. About is linked by default. Setup adds 24 Hour Clock, In-Cell Editing, Record Target Color Brightness, Create Virtual HSB and Display Colors In D65.
 
+## Batch 5b: multicell, Augment3d, Magic Sheet tools, frames
+
+- **Multicell fixtures.** `5 Cells 4 Enter` (Patch softkey page 4) makes channel 5 a multicell fixture of four cells: cell k sits at the address after cell k - 1 (the channel's fixture type once per cell), and the channel is the master. `5 Cells 0 Enter` takes the cells away. `5.1` selects cell 1 of channel 5, `5.1 Thru 5.4` or `5.1 Thru 4` a range, `5.` every cell, `5.0` the master only, `5.2 + 5.4` a list, `1 Thru 4.1` cell 1 of channels 1 to 4, `1 + 2.3` all of channel 1 and cell 3 of channel 2. `5.1 At 50 Enter` sets a cell's intensity as a percent of the master (cells default to full), so the master's `5 At 80` is over all cells. With cells selected the encoders, the keypad and the color picker set the cell's own parameters (intensity, color); other parameters (pan, tilt, zoom ...) go to the master. The cell values are manual data: they clear with `Sneak 0 Enter` / release and are kept with the show; they are not recorded into cues yet, and Group Cells / Minus Cells / Convert to Cell are not done.
+- **Augment3d.** Tab 38 is a 3D view; `5 Position x / y / z Enter` and `5 Orientation yaw / pitch / roll Enter` set where a fixture is (see [Augment3d](displays.md#augment3d-tab-38)). `Augment3d` in the Patch softkeys (or the button on the Patch tab) switches the Patch sub-tab.
+- **Magic Sheet layout.** `Line`, `Box`, `Array 4 / 3`, `Align 1` / `Align 2` in the Magic Sheet editor (see [Magic Sheets](displays.md#magic-sheets-tab-3-and-magic-sheet-list-tab-14)).
+- **Frames.** In a tab's tools menu: `Frames: ...` splits the monitor; Lock Frame and Open New Tabs In This Frame belong to a frame (see [Displays](displays.md)).
+
 ## Differences from Eos
 
 There are only two:

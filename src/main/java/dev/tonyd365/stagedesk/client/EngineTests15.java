@@ -70,16 +70,16 @@ final class EngineTests15 {
         byte[] d = e.dmx();
         int full = d[iS] & 255, half = d[len + iS] & 255;
         expect("M5d the master is at 80, cell 1 follows, cell 2 is half of the master " + full + " " + half, full > 195 && half > 95 && half < 110 && (d[2 * len + iS] & 255) == full);
-        e.setParam(DeskEngine.RED, 100);
+        e.setParam(DeskEngine.RED, 0);
         d = e.dmx();
-        expect("M5e a color on cell 2 stays on cell 2 " + (d[len + rS] & 255) + " " + (d[rS] & 255), (d[len + rS] & 255) > 0 && (d[rS] & 255) == 0);
+        expect("M5e a color on cell 2 stays on cell 2 " + (d[len + rS] & 255) + " " + (d[rS] & 255), (d[len + rS] & 255) == 0 && (d[rS] & 255) > 200);
         fk(e, "CLR CLR 5 . 1 THRU 5 . 3 ENTER");
         expect("M5f 5.1 Thru 5.3 is three cells", e.g5b.activeCells().size() == 3);
         fk(e, "CLR CLR 5 . ENTER");
         expect("M5g 5. is every cell", e.g5b.activeCells().size() == 4);
         fk(e, "CLR CLR 5 . 2 THRU 4 ENTER");
         expect("M5h 5.2 Thru 4 is cells 2 to 4 " + e.g5b.activeCells().size(), e.g5b.activeCells().size() == 3 && e.g5b.activeCells().get(0)[1] == 2);
-        fk(e, "CLR CLR 5 . 2 + 5 . 4 ENTER");
+        fk(e, "CLR CLR 5 . 2 PLUS 5 . 4 ENTER");
         expect("M5i a list of cells " + e.g5b.activeCells().size(), e.g5b.activeCells().size() == 2);
         fk(e, "CLR CLR 5 . 7 ENTER");
         expect("M5j a cell the fixture has not got is refused: " + e.message, e.message.startsWith("Error") || e.g5b.activeCells().isEmpty());
@@ -149,6 +149,7 @@ final class EngineTests15 {
 
     private static void sheetShapes() {
         DeskEngine e = new DeskEngine();
+        java.util.Arrays.fill(e.sheetCell, -1);
         e.displays.open(0, Displays.SHEET);
         e.layoutEdit = true;
         fk(e, "MSLINE");
@@ -209,8 +210,10 @@ final class EngineTests15 {
         expect("A5b the world's place of a fixture " + java.util.Arrays.toString(g.pos(0)), g.pos(0)[0] == 3 && g.pos(0)[1] == 6 && g.pos(0)[3] == 90 && g.placed().size() == 2);
         fk(e, "1 POS3D 2 SLASH 5 SLASH MINUS 3 ENTER");
         expect("A5c Position x / y / z (Minus) sets the place " + java.util.Arrays.toString(g.pos(0)) + " " + e.message, g.pos(0)[0] == 2 && g.pos(0)[1] == 5 && g.pos(0)[2] == -3 && g.pos(0)[3] == 90);
-        fk(e, "CLR CLR 1 ORIENT 45 SLASH 10 ENTER");
-        expect("A5d Orientation sets yaw and pitch " + java.util.Arrays.toString(g.pos(0)), g.pos(0)[3] == 45 && g.pos(0)[4] == 10);
+        fk(e, "CLR CLR 1 ORIENT 4 5 SLASH 1 0");
+        String tk = e.tokens.toString();
+        fk(e, "ENTER");
+        expect("A5d Orientation sets yaw and pitch " + java.util.Arrays.toString(g.pos(0)) + " " + e.message + " " + tk, g.pos(0)[3] == 45 && g.pos(0)[4] == 10);
         fk(e, "CLR CLR 1 POS3D ENTER");
         expect("A5e Position alone goes back to the world " + java.util.Arrays.toString(g.pos(0)), g.ov[0] != null ? false : g.pos(0)[0] == 3);
         g.ov[0] = null;
@@ -273,7 +276,7 @@ final class EngineTests15 {
         expect("A5q Augment3d key switches the Patch sub-tab " + g.patchSub, g.patchSub == 1);
         fk(e, "PATCHSUB");
         expect("A5r and back", g.patchSub == 0);
-        fk(e, "CLR CLR 2 POS3D 7 SLASH 8 SLASH 9 ENTER 2 ORIENT 30 ENTER");
+        fk(e, "CLR CLR 2 POS3D 7 SLASH 8 SLASH 9 ENTER 2 ORIENT 3 0 ENTER");
         g.camera(0);
         CompoundTag t = new CompoundTag();
         e.save(t, true);

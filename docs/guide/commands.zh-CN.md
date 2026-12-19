@@ -198,6 +198,13 @@ Cue 编号范围是 0.001 到 9999.999(`Cue 5.05`)。`Go`、`Stop/Back` 和 mast
 - **演出控制事件。** `Event 1 / 1 Level By Address 2 / 1 Enter` 让该地址取输入的电平(`Event 1 / 1 At 50 Enter`);`Event 2 / 1 Time After Sunrise 60 Enter` 在日出一小时后触发(Minecraft 的一天从日出开始,日落在半天之后);`Event n / m Cue 5` 跳到某个 Cue。
 - **显示与设置。** `Favorite Display`(星标,标签页菜单里也有)决定 `Displays` 打开哪个显示而不是 Browser;`Lock CIA`、`Collapse CIA`、`Collapse Params`、`Lock Encoders`(按任意编码轮页键解锁)、`Flexi Encoders`、`Hide / Show About Tab`、About Patch 里的 `Next / Last Unpatched`、`Shift + Displays` 切换魔术表的 Limited Expand 模式。About 默认为联动。Setup 新增 24 Hour Clock、In-Cell Editing、Record Target Color Brightness、Create Virtual HSB 与 Display Colors In D65。
 
+## 第 5b 批:多单元灯具、Augment3d、Magic Sheet 工具、框架
+
+- **多单元(multicell)灯具。** `5 Cells 4 Enter`(Patch 软键第 4 页)把通道 5 变成 4 个单元的多单元灯具:单元 k 的地址紧接单元 k - 1(每个单元一份该通道的灯具类型),通道本身是主控(master)。`5 Cells 0 Enter` 去掉单元。`5.1` 选通道 5 的单元 1,`5.1 Thru 5.4` 或 `5.1 Thru 4` 选一段,`5.` 是全部单元,`5.0` 只选主控,`5.2 + 5.4` 是列表,`1 Thru 4.1` 是通道 1 到 4 的单元 1,`1 + 2.3` 是通道 1 整体加通道 2 的单元 3。`5.1 At 50 Enter` 把单元的亮度设为主控的百分比(单元默认全亮),所以主控的 `5 At 80` 管着所有单元。选了单元时,编码器、数字键和取色器设置单元自己的参数(亮度、颜色);其他参数(pan、tilt、zoom 等)给主控。单元的值是手动数据:用 `Sneak 0 Enter` / 释放清除,随演出保存;暂不记录进 cue,Group Cells / Minus Cells / Convert to Cell 未做。
+- **Augment3d。** Tab 38 是 3D 视图;`5 Position x / y / z Enter` 和 `5 Orientation yaw / pitch / roll Enter` 设置灯具位置(见 [Augment3d](displays.zh-CN.md))。Patch 软键里的 `Augment3d`(或 Patch 标签页上的按钮)切换 Patch 子页。
+- **Magic Sheet 布局。** Magic Sheet 编辑器里的 `Line`、`Box`、`Array 4 / 3`、`Align 1` / `Align 2`(见 [Magic Sheet](displays.zh-CN.md))。
+- **框架。** 标签页工具菜单里 `Frames: ...` 拆分显示器;Lock Frame 和 Open New Tabs In This Frame 属于某个框架(见[显示页](displays.zh-CN.md))。
+
 ## 与 Eos 的差别
 
 只有两点:

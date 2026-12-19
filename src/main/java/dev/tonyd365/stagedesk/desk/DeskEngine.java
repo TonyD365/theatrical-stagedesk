@@ -5451,7 +5451,9 @@ public final class DeskEngine {
                     throw new IllegalArgumentException("Obj Size w / h");
                 }
                 int ww = (int) number(v.subList(0, sl), 0), hh = (int) number(v.subList(sl + 1, v.size()), 0);
-                if (ww < 1 || ww > 6 || hh < 1 || hh > 6 || !msFree(msPick, ww, hh, msPick)) {
+                boolean fits = isDeco(msObj.get(msPick)) ? msPick % DeskLayout.SHEET_COLS + ww <= DeskLayout.SHEET_COLS && msPick + (hh - 1) * DeskLayout.SHEET_COLS < DeskLayout.SHEET_CELLS
+                        : msFree(msPick, ww, hh, msPick); // a line or a box lies behind the objects: it only has to stay on the sheet
+                if (ww < 1 || ww > 6 || hh < 1 || hh > 6 || !fits) {
                     throw new IllegalArgumentException("no room for " + ww + " / " + hh + " there");
                 }
                 st[0] = ww;

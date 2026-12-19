@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+Eos gap batch 5b (builds on batch 5a): multicell fixtures, frames, Magic Sheet layout tools and the Augment3d display.
+
+### New
+- **Multicell fixtures:** `5 Cells 4`, cells `5.1`, `5.1 Thru 5.4`, `5.` (every cell), `5.0` (master); cell intensity as a percent of the master, cell colors, one address block per cell, saved with the show.
+- **Frames:** each monitor splits into up to four frames (six layouts) with their own tabs; Lock Frame and Open New Tabs In This Frame belong to a frame; saved with the show.
+- **Magic Sheet editor:** `Line`, `Box` (behind the other objects), `Array`, `Align`.
+- **Augment3d (Tab 38):** a 3D view of the rig on the desk screen with orbit and zoom, tap a fixture to select its channel, tap or drag the floor to aim selected moving lights, staged aim previewed in orange; Patch **Augment3d** sub-tab with `Position` and `Orientation` per channel.
+
+### Not done in batch 5b
+- Multicell: cell values are not recorded into cues; Group Cells, Minus Cells, Convert to Cell, Edit Multicell and the Flexi multicell-off view.
+- Frames: up to four frames in fixed layouts (Eos has up to 16 you resize); frames are drawn squeezed, not re-laid out.
+- Magic Sheet: no free (pixel) positions, groups or background picture; objects stay on the cell grid.
+- Augment3d: no scenic models, MVR / GDTF, tethering or view modes; orientation pitch and roll are stored but the aim uses yaw only.
+
+---
+
 Eos gap batch 5a (builds on batch 4): fans of references, times and delays; Patch Copy / Move with the show; Swap; universes; Stop All; Master Only and Global Effects faders; Rate override; Random Modifier; show control Level By Address and sunrise / sunset; CIA, About, encoder and Setup switches.
 
 ### New
