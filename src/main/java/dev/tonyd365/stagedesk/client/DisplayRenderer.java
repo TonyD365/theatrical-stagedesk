@@ -1666,6 +1666,26 @@ final class DisplayRenderer {
                 String name = e.msName(obj);
                 if (obj.startsWith("TEXT ")) {
                     text(fit(name, 0.45, SHEET_W * 2), x + 0.2, t - SHEET_ROW / 2 - 0.1, 0.45, TXT);
+                } else if (DeskEngine.isDeco(obj)) {
+                    // a line or a box behind the objects of the sheet
+                    int[] sty = e.msStyle.get(cell);
+                    int cw = sty == null ? 1 : sty[0], chh = sty == null ? 1 : sty[1];
+                    int lc = sty != null && sty[4] > 0 ? DeskEngine.MS_COLORS[sty[4]] : 0x9AA0A8;
+                    if (e.msPick == cell) {
+                        lc = 0x4AA8FF;
+                    }
+                    double xr = x + cw * SHEET_W, yb = t - chh * SHEET_ROW, mid = (t + yb) / 2;
+                    if (obj.startsWith("BOX ")) {
+                        double ins = 0.1;
+                        rect(x + ins, xr - ins, t - ins - 0.07, t - ins, lc);
+                        rect(x + ins, xr - ins, yb + ins, yb + ins + 0.07, lc);
+                        rect(x + ins, x + ins + 0.07, yb + ins, t - ins, lc);
+                        rect(xr - ins - 0.07, xr - ins, yb + ins, t - ins, lc);
+                    } else if (cw >= chh) {
+                        rect(x + 0.1, xr - 0.1, mid - 0.06, mid + 0.06, lc);
+                    } else {
+                        rect(x + SHEET_W / 2 - 0.06, x + SHEET_W / 2 + 0.06, yb + 0.1, t - 0.1, col);
+                    }
                 } else {
                     int st = e.msState(obj);
                     String kind = obj.split(" ")[0];

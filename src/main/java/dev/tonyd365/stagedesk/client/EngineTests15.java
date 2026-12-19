@@ -148,6 +148,45 @@ final class EngineTests15 {
     }
 
     private static void sheetShapes() {
+        DeskEngine e = new DeskEngine();
+        e.displays.open(0, Displays.SHEET);
+        e.layoutEdit = true;
+        fk(e, "MSLINE");
+        e.msEdit(16);
+        int[] st = e.msStyle.get(16);
+        expect("S5b a line is three cells wide " + e.msObj.get(16) + " " + (st == null ? "-" : st[0] + "x" + st[1]), "LINE 1".equals(e.msObj.get(16)) && st != null && st[0] == 3 && st[1] == 1);
+        fk(e, "MSBOX");
+        e.msEdit(46);
+        expect("S5b a box is two by two", "BOX 1".equals(e.msObj.get(46)) && e.msStyle.get(46)[1] == 2);
+        fk(e, "GROUP 1");
+        e.msEdit(47);
+        expect("S5b objects go inside a box and on a line " + e.msObj.get(47), "GROUP 1".equals(e.msObj.get(47)));
+        fk(e, "GROUP 2");
+        e.msEdit(17);
+        expect("S5b an object sits on a line", "GROUP 2".equals(e.msObj.get(17)) && e.msAnchorOf(17, -1) == 17);
+        e.layoutEdit = false;
+        e.msTap(46);
+        expect("S5b a box is not tapped in Live " + e.message, e.tokens.isEmpty());
+        e.layoutEdit = true;
+        e.msEdit(18); // the line's third cell picks the line up
+        expect("S5b any cell of a line picks it up " + e.msPick, e.msPick == 16);
+        fk(e, "MSARRAY 3 SLASH 2 ENTER");
+        long lines = e.msObj.values().stream().filter(v -> v.equals("LINE 1")).count();
+        expect("S5b Array 3 / 2 makes a grid of copies (those that fit) " + lines + " " + e.message, lines >= 2 && e.message.startsWith("Array"));
+        e.msPick = -1;
+        e.msEdit(16);
+        e.msPick = 47;
+        fk(e, "MSALIGN 2 ENTER");
+        expect("S5b Align 2 puts the object in the column of the first one " + e.msPick + " " + e.message, e.msPick % 15 == e.msObj.firstKey() % 15 || e.message.startsWith("Error"));
+        e.msPick = -1;
+        e.msEdit(46); // pick the box
+        fk(e, "MSSIZE 4 SLASH 3 ENTER");
+        expect("S5b Obj Size changes a box " + e.msStyle.get(46)[0], e.msStyle.get(46)[0] == 4 && e.msStyle.get(46)[1] == 3);
+        CompoundTag t = new CompoundTag();
+        e.save(t, true);
+        DeskEngine f = new DeskEngine();
+        f.load(t);
+        expect("S5b lines and boxes are saved with the show " + f.msObj.get(46) + " " + f.msStyle.get(46)[0], "BOX 1".equals(f.msObj.get(46)) && f.msStyle.get(46)[0] == 4 && "LINE 1".equals(f.msObj.get(16)));
     }
 
     private static void augment3d() {

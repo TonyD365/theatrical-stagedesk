@@ -5361,8 +5361,8 @@ public final class DeskEngine {
     public int msAnchorOf(int cell, int ignore) {
         for (var en : msObj.entrySet()) {
             int a = en.getKey();
-            if (a == ignore) {
-                continue;
+            if (a == ignore || isDeco(en.getValue())) {
+                continue; // lines and boxes lie behind the objects: they never block a cell
             }
             int[] st = msStyle.get(a);
             int w = st == null ? 1 : st[0], h = st == null ? 1 : st[1];
@@ -5372,6 +5372,29 @@ public final class DeskEngine {
             }
         }
         return -1;
+    }
+
+    /** A line or a box: drawn behind the other objects of the sheet, not tapped in Live. */
+    public static boolean isDeco(String obj) {
+        return obj.startsWith("LINE ") || obj.startsWith("BOX ");
+    }
+
+    /** The anchor of the line or box that covers a cell (the last one drawn), -1 none. */
+    public int msDecoAt(int cell) {
+        int hit = -1;
+        for (var en : msObj.entrySet()) {
+            if (!isDeco(en.getValue())) {
+                continue;
+            }
+            int a = en.getKey();
+            int[] st = msStyle.get(a);
+            int w = st == null ? 1 : st[0], h = st == null ? 1 : st[1];
+            int dx = cell % DeskLayout.SHEET_COLS - a % DeskLayout.SHEET_COLS, dy = cell / DeskLayout.SHEET_COLS - a / DeskLayout.SHEET_COLS;
+            if (dx >= 0 && dx < w && dy >= 0 && dy < h) {
+                hit = a;
+            }
+        }
+        return hit;
     }
 
     private int[] msStyleOf(int cell) {
@@ -5458,6 +5481,65 @@ public final class DeskEngine {
             }
             return true;
         }
+        if (w.equals("MSARRAY") || w.equals("MSALIGN")) {
+            if (!layoutEdit || !displays.showing(Displays.SHEET)) {
+                throw new IllegalArgumentException("Array and Align work in the Magic Sheet editor (tap the title for edit mode)");
+            }
+            if (msPick < 0 || !msObj.containsKey(msPick)) {
+                throw new IllegalArgumentException("tap an object to pick it up first");
+            }
+            int cols = DeskLayout.SHEET_COLS;
+            if (w.equals("MSALIGN")) {
+                int how = t.size() == 2 && isNumber(t.get(1)) ? (int) number(t, 1) : 0;
+                if (how < 1 || how > 2) {
+                    throw new IllegalArgumentException("Align 1 (row) or Align 2 (column)");
+                }
+                int first = msObj.firstKey();
+                if (first == msPick) {
+                    throw new IllegalArgumentException("it is the first object: nothing to align to");
+                }
+                int to = how == 1 ? first / cols * cols + msPick % cols : msPick / cols * cols + first % cols;
+                int[] st = msStyle.get(msPick);
+                if (!msFree(to, st == null ? 1 : st[0], st == null ? 1 : st[1], msPick) || msObj.containsKey(to)) {
+                    throw new IllegalArgumentException("no room there");
+                }
+                msObj.put(to, msObj.remove(msPick));
+                if (st != null) {
+                    msStyle.put(to, msStyle.remove(msPick));
+                }
+                message = "Aligned to the " + (how == 1 ? "row" : "column") + " of the first object";
+                msPick = to;
+                return true;
+            }
+            int nx = t.size() >= 2 && isNumber(t.get(1)) ? (int) number(t, 1) : 0, ny = 1;
+            int sl = t.indexOf("SLASH");
+            if (sl > 0 && sl + 1 < t.size() && isNumber(t.get(sl + 1))) {
+                ny = (int) number(t, sl + 1);
+            }
+            if (nx < 1 || nx > 15 || ny < 1 || ny > 15) {
+                throw new IllegalArgumentException("Array 4 or Array 4 / 3");
+            }
+            int[] st = msStyle.get(msPick);
+            int sw = st == null ? 1 : st[0], sh = st == null ? 1 : st[1], made = 0;
+            String obj = msObj.get(msPick);
+            for (int j = 0; j < ny; j++) {
+                for (int i = 0; i < nx; i++) {
+                    if (i == 0 && j == 0) {
+                        continue;
+                    }
+                    int c = msPick + i * sw + j * sh * cols;
+                    if (c / cols == (msPick + j * sh * cols) / cols && c % cols >= msPick % cols && !msObj.containsKey(c) && msFree(c, sw, sh, -1)) {
+                        msObj.put(c, obj);
+                        if (st != null) {
+                            msStyle.put(c, st.clone());
+                        }
+                        made++;
+                    }
+                }
+            }
+            message = "Array: " + made + " cop" + (made == 1 ? "y" : "ies") + " of " + msName(obj);
+            return true;
+        }
         if (w.equals("QLAYOUT") && t.size() == 1) {
             if (!layoutEdit || !displays.showing(Displays.SHEET)) {
                 throw new IllegalArgumentException("Quick Layout works in the Magic Sheet editor");
@@ -5510,6 +5592,8 @@ public final class DeskEngine {
         int cover = msAnchorOf(cell, -1);
         if (cover >= 0) {
             cell = cover; // a tap anywhere on a big object is a tap on the object
+        } else if ((tokens.isEmpty() || tokens.equals(List.of("DELETE")) || tokens.equals(List.of("DEL"))) && msPick < 0 && selection.length == 0 && msDecoAt(cell) >= 0) {
+            cell = msDecoAt(cell); // a line or a box is picked up by any of its cells
         }
         String obj = msObj.get(cell);
         List<String> t = new ArrayList<>(tokens);
@@ -5557,6 +5641,19 @@ public final class DeskEngine {
             return;
         }
         String placed = null;
+        if (t.size() == 1 && (t.get(0).equals("MSLINE") || t.get(0).equals("MSBOX"))) {
+            // a line (three cells long) or a box (two by two) behind the other objects; one cell if the sheet ends there
+            boolean line = t.get(0).equals("MSLINE");
+            int w = line ? 3 : 2, h = line ? 1 : 2;
+            if (cell % DeskLayout.SHEET_COLS + w > DeskLayout.SHEET_COLS || cell + (h - 1) * DeskLayout.SHEET_COLS >= DeskLayout.SHEET_CELLS) {
+                w = h = 1;
+            }
+            tokens.clear();
+            msObj.put(cell, line ? "LINE 1" : "BOX 1");
+            msStyle.put(cell, new int[] {w, h, 0, 2, 0});
+            message = (line ? "Line" : "Box") + " placed: Obj Size changes it";
+            return;
+        }
         if (t.size() == 2 && t.get(0).equals("MSBTN")) {
             placed = "KEY " + t.get(1);
         } else if (t.size() == 2 && t.get(0).equals("MSSOFT") && isNumber(t.get(1)) && number(t, 1) >= 1 && number(t, 1) <= 6) {
@@ -5622,7 +5719,7 @@ public final class DeskEngine {
      * Go To Cue, bump the sub, run the effect). */
     public void msTap(int cell) {
         String obj = msObj.get(cell);
-        if (obj == null || obj.startsWith("TEXT ")) {
+        if (obj == null || obj.startsWith("TEXT ") || isDeco(obj)) {
             return;
         }
         String[] k = obj.split(" ", 2);
@@ -5707,6 +5804,9 @@ public final class DeskEngine {
     public String msName(String obj) {
         if (obj.startsWith("TEXT ")) {
             return obj.substring(5);
+        }
+        if (isDeco(obj)) {
+            return obj.startsWith("LINE ") ? "Line" : "Box";
         }
         if (obj.startsWith("CMD ")) {
             return "Cmd " + obj.substring(4);
