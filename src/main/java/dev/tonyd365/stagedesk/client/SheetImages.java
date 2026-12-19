@@ -7,6 +7,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.ResourceLocation;
 
 /** The background pictures of Magic Sheets, read once from config/stagedesk/magicsheets and kept as a coarse grid of colours (a block is a quarter cell). */
 final class SheetImages {
@@ -19,6 +22,44 @@ final class SheetImages {
     /** The sheet is 15 cells of 2.85 wide: 60 blocks across; a block is 0.7125 x 0.575 units. */
     private static final int BLOCKS_W = 60;
     private static final double BLOCK_ASPECT = 0.7125 / 0.575;
+
+    /** A picture as a real texture at its full size. */
+    record Tex(ResourceLocation id, int w, int h) {
+    }
+
+    private static final Map<String, Tex> TEX = new HashMap<>();
+    private static final Map<String, Long> TEX_FAILED = new HashMap<>();
+
+    /** The picture of this file as a registered texture (full resolution, true colours), or null while it cannot be read. */
+    static Tex texture(String name) {
+        Tex t = TEX.get(name);
+        if (t != null) {
+            return t;
+        }
+        Long failed = TEX_FAILED.get(name);
+        if (failed != null && System.currentTimeMillis() - failed < 5000) {
+            return null;
+        }
+        try {
+            if (name.contains("/") || name.contains("\\") || name.contains("..")) {
+                throw new IllegalArgumentException(name);
+            }
+            Path p = SheetFree.picDir().resolve(name);
+            try (InputStream in = Files.newInputStream(p)) {
+                NativeImage src = NativeImage.read(in);
+                DynamicTexture dt = new DynamicTexture(src); // the texture owns the image from here
+                dt.setFilter(true, false);
+                ResourceLocation id = new ResourceLocation("stagedesk", "dynamic/sheetbg_" + Integer.toHexString(name.hashCode()) + "_" + TEX.size());
+                Minecraft.getInstance().getTextureManager().register(id, dt);
+                t = new Tex(id, src.getWidth(), src.getHeight());
+            }
+            TEX.put(name, t);
+            return t;
+        } catch (Exception | LinkageError x) {
+            TEX_FAILED.put(name, System.currentTimeMillis());
+            return null;
+        }
+    }
 
     private SheetImages() {
     }

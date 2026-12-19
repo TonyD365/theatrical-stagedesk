@@ -111,6 +111,30 @@ final class EngineTests15 {
         expect("M5w the cells go with the group " + e.message, e.groups.containsKey(7));
         fk(e, "GROUP 7 ENTER");
         expect("M5x Group 7 brings the cells back " + e.g5b.activeCells().size(), e.g5b.activeCells().size() == 2);
+        // a tap on the group (Direct Selects, Group List) brings the cells back like Group 7 Enter
+        fk(e, "CLR CLR");
+        expect("M5x2 cleared " + e.g5b.activeCells().size(), e.g5b.activeCells().isEmpty());
+        int gi = new java.util.ArrayList<>(e.groups.keySet()).indexOf(7);
+        e.dsBanks[0] = 0;
+        e.directSelect(0, gi);
+        expect("M5x3 tapping Group 7 on screen restores its cells " + e.g5b.activeCells().size() + " " + e.message, e.g5b.activeCells().size() == 2);
+        fk(e, "CLR CLR");
+        e.tokens.clear();
+        e.tokens.add("GROUP");
+        e.tokens.add(DeskEngine.tname(7));
+        e.key("ENTER");
+        expect("M5x4 the Group List row (keys Group 7 Enter) restores its cells " + e.g5b.activeCells().size(), e.g5b.activeCells().size() == 2);
+        // the Group List is open: a tap on the row also brings the cells back
+        fk(e, "CLR CLR");
+        e.displays.open(0, Displays.GROUPS);
+        e.syncMode();
+        e.tokens.clear();
+        e.tokens.add("GROUP");
+        e.tokens.add(DeskEngine.tname(7));
+        e.key("ENTER");
+        expect("M5x5 in the Group List a tap on Group 7 restores its cells " + e.g5b.activeCells().size() + " " + e.message, e.g5b.activeCells().size() == 2 && e.groupEdit == 7);
+        e.displays.close(0, e.displays.active[0]);
+        e.syncMode();
         // Edit Multicell
         fk(e, "CLR CLR 5 EDITMC 2 SLASH 1 0 SLASH 0 ENTER");
         expect("M5y Edit Multicell moves a cell " + e.message + " " + e.g5b.cellAddr(4, 2), e.g5b.cellAddr(4, 2) == 11 && !e.g5b.mastered(4, 2));
@@ -283,6 +307,19 @@ final class EngineTests15 {
         expect("F5j the tab tools menu splits the monitor " + d.layout[1], d.layout[1] == 1 && d.frameCount(1) == 2);
         d.setLayout(1, 3);
         expect("F5k four frames " + d.frameCount(1), d.frameCount(1) == 4);
+        // a frame lays its tab out at its real size: the area is the frame's, rows reflow, nothing is scaled
+        double[] full = dev.tonyd365.stagedesk.ui.Tabs.area(0);
+        int rowsFull = dev.tonyd365.stagedesk.desk.DeskLayout.listRows(0), sheetFull = dev.tonyd365.stagedesk.desk.DeskLayout.sheetRows(e, 0);
+        dev.tonyd365.stagedesk.desk.DeskLayout.viewport(new double[] {20, (full[3] - full[2]) / 2, full[3] - full[2]});
+        try {
+            double[] fa = dev.tonyd365.stagedesk.ui.Tabs.area(0);
+            expect("F5l a frame's area is its own size " + fa[1] + " " + fa[2], Math.abs(fa[1] - 20) < 1e-9 && Math.abs(fa[3] - fa[2] - (full[3] - full[2]) / 2) < 1e-9);
+            expect("F5m a short frame has fewer list and sheet rows " + dev.tonyd365.stagedesk.desk.DeskLayout.listRows(0) + "/" + rowsFull,
+                    dev.tonyd365.stagedesk.desk.DeskLayout.listRows(0) < rowsFull && dev.tonyd365.stagedesk.desk.DeskLayout.sheetRows(e, 0) < sheetFull);
+        } finally {
+            dev.tonyd365.stagedesk.desk.DeskLayout.viewport(null);
+        }
+        expect("F5n the whole area is back", dev.tonyd365.stagedesk.ui.Tabs.area(0)[1] == 46 && dev.tonyd365.stagedesk.desk.DeskLayout.listRows(0) == rowsFull);
     }
 
     private static void sheetFree() {

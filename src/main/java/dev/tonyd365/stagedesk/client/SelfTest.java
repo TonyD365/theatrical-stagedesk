@@ -499,6 +499,8 @@ public final class SelfTest {
             {"blind-sheet", "1", "FORMAT FORMAT"},
             {"about-ch", "2", "LIVE CHAN 7 1 ABOUT"},
             {"magic-sheet", "1", "CLR"},
+            {"magic-sheet-bg", "1", "CLR"},
+            {"frames-split", "1", "CLR"},
             {"pal-opts", "1", "CLR"},
             {"ds-gold", "1", "CLR"},
             {"about-target", "2", "CLR"},
@@ -663,6 +665,59 @@ public final class SelfTest {
                         en.displays.open(0, dev.tonyd365.stagedesk.desk.Displays.SHEET);
                         en.displays.scroll[0] = 31;
                         keys(d, "GROUP 1 ENTER");
+                        faceMonitor(server);
+                    }
+                    if (c[0].equals("magic-sheet-bg")) {
+                        // a floor plan picture (full colour, fine lines) as the sheet's background
+                        var en = d.engine;
+                        en.aboutCh = -1;
+                        try {
+                            java.nio.file.Path dir = dev.tonyd365.stagedesk.desk.SheetFree.picDir();
+                            java.nio.file.Files.createDirectories(dir);
+                            int w = 1200, h = 700;
+                            try (var img = new com.mojang.blaze3d.platform.NativeImage(w, h, false)) {
+                                for (int y = 0; y < h; y++) {
+                                    for (int x = 0; x < w; x++) {
+                                        int r = 40 + x * 180 / w, g = 70 + y * 120 / h, b = 200 - x * 120 / w;
+                                        boolean line = x % 100 < 3 || y % 100 < 3 || Math.abs(x - y * 1200 / 700) < 3;
+                                        boolean stage = x > 350 && x < 850 && y > 60 && y < 220;
+                                        if (stage) {
+                                            r = 220;
+                                            g = 160;
+                                            b = 40;
+                                        }
+                                        if (line) {
+                                            r = g = b = 250;
+                                        }
+                                        img.setPixelRGBA(x, y, 0xFF000000 | b << 16 | g << 8 | r);
+                                    }
+                                }
+                                img.writeToFile(dir.resolve("plan.png"));
+                            }
+                        } catch (java.io.IOException x) {
+                            log("docshot plan picture: {}", x.toString());
+                        }
+                        int base = dev.tonyd365.stagedesk.desk.DeskLayout.LAYOUT_CELLS + 15;
+                        en.msObj.put(base + 16, "GROUP 1");
+                        en.msObj.put(base + 18, "CP 1");
+                        en.msObj.put(base + 22, "TEXT Front of house");
+                        en.displays.open(0, dev.tonyd365.stagedesk.desk.Displays.SHEET);
+                        en.displays.scroll[0] = 0;
+                        keys(d, "MSBG 1 ENTER");
+                        faceMonitor(server);
+                    }
+                    if (c[0].equals("frames-split")) {
+                        var en = d.engine;
+                        en.aboutCh = -1;
+                        var ds = en.displays;
+                        ds.setLayout(0, 3);
+                        ds.focusFrame(0, 1);
+                        ds.open(0, dev.tonyd365.stagedesk.desk.Displays.SHEET);
+                        ds.focusFrame(0, 2);
+                        ds.open(0, dev.tonyd365.stagedesk.desk.Displays.GROUPS);
+                        ds.focusFrame(0, 3);
+                        ds.open(0, dev.tonyd365.stagedesk.desk.Displays.PATCH);
+                        ds.focusFrame(0, 0);
                         faceMonitor(server);
                     }
                     if (c[0].startsWith("patch-")) {

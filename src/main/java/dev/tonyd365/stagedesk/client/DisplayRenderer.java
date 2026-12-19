@@ -66,6 +66,34 @@ final class DisplayRenderer {
         p.face(u0 + x0, u0 + x1, s0, s1, z, rgb, FB);
     }
 
+    /** A picture part (tu0..tu1, tv0..tv1) in final coordinates, cut to the clip rectangle (its texture cut with it); false: not drawn (web mirror). */
+    private static boolean picture(SheetImages.Tex t, double x0, double x1, double s0, double s1, float tu0, float tv0, float tu1, float tv1) {
+        if (cr != null) {
+            double w = x1 - x0, h = s1 - s0;
+            double nx0 = Math.max(x0, cr[0]), nx1 = Math.min(x1, cr[1]), ns0 = Math.max(s0, cr[2]), ns1 = Math.min(s1, cr[3]);
+            if (nx0 >= nx1 || ns0 >= ns1) {
+                return true;
+            }
+            float du = tu1 - tu0, dv = tv1 - tv0;
+            float a = (float) ((nx0 - x0) / w), b = (float) ((nx1 - x0) / w), c = (float) ((s1 - ns1) / h), d = (float) ((s1 - ns0) / h);
+            tu0 += du * a;
+            tu1 = tu0 - du * a + du * b;
+            tv0 += dv * c;
+            tv1 = tv0 - dv * c + dv * d;
+            x0 = nx0;
+            x1 = nx1;
+            s0 = ns0;
+            s1 = ns1;
+        }
+        if (fOn) {
+            x0 = fox + x0 * fkx;
+            x1 = fox + x1 * fkx;
+            s0 = fos + s0 * fks;
+            s1 = fos + s1 * fks;
+        }
+        return p.image(t.id(), u0 + x0, u0 + x1, s0, s1, Z - 0.0098, tu0, tv0, tu1, tv1, FB);
+    }
+
     private static void rect(double x0, double x1, double s0, double s1, int rgb) {
         face(x0, x1, s0, s1, Z - 0.01, rgb);
     }
@@ -229,17 +257,20 @@ final class DisplayRenderer {
         for (int f = 0; f < n; f++) {
             double[] r = ds.frameRect(m, f);
             double fx0 = area[0] + r[0] * w, fx1 = area[0] + r[1] * w, fs1 = area[3] - r[2] * h, fs0 = area[3] - r[3] * h;
-            // the frame's own drawing: the tab laid out for the whole area, mapped into the frame
-            // one scale for both directions (real proportions, text unsqueezed), from the frame's top left
-            fkx = fks = Math.min((fx1 - fx0) / w, (fs1 - fs0) / h);
-            fox = fx0 - area[0] * fkx;
-            fos = fs1 - area[3] * fks;
+            // the frame's own drawing: the tab laid out at the frame's real size (rows and columns reflow, text stays normal),
+            // from the frame's top left; what does not fit is cut at the frame's edge
+            double fw = fx1 - fx0, fh = fs1 - fs0;
+            fkx = fks = 1;
+            fox = fx0 - area[0];
+            fos = fs1 - area[3];
             fOn = true;
             double[] keep = cr;
-            cr = new double[] {area[0], area[1], area[2], area[3]};
+            cr = new double[] {area[0], area[0] + fw, area[3] - fh, area[3]};
+            DeskLayout.viewport(new double[] {fw, fh, h});
             try {
                 ds.peek(m, f, () -> content(e, m, ds.current(m)));
             } finally {
+                DeskLayout.viewport(null);
                 fOn = false;
                 cr = keep;
             }
@@ -1736,8 +1767,22 @@ final class DisplayRenderer {
             textC((String) b.data, b.x0, b.x1, b.s1 - 0.2, 0.6, TXT);
         });
         PAINTERS.put("sheetBg", (e, b) -> {
-            // the picture of the sheet, in blocks (a quarter cell each): the part in view
+            // the picture of the sheet as a real texture (full size, true colours): the part in view; the web mirror gets blocks
             Object[] d = (Object[]) b.data;
+            SheetImages.Tex tex = SheetImages.texture((String) d[0]);
+            if (tex != null) {
+                int top0 = (Integer) d[1], vis0 = (Integer) d[2], pan0 = (Integer) d[3], vcols0 = (Integer) d[4];
+                double cw0 = (Double) d[5], rh0 = (Double) d[6];
+                // the picture is as wide as the sheet's columns and keeps its proportions (a cell is 2.85 x 2.3 units)
+                double rowsAll = SHEET_COLS * (double) tex.h() / tex.w() * 2.85 / 2.3;
+                double c1 = Math.min(SHEET_COLS, pan0 + vcols0), r1 = Math.min(rowsAll, top0 + vis0);
+                if (c1 > pan0 && r1 > top0) {
+                    if (picture(tex, 1, 1 + (c1 - pan0) * cw0, SHEET_TOP - (r1 - top0) * rh0, SHEET_TOP,
+                            (float) (pan0 / (double) SHEET_COLS), (float) (top0 / rowsAll), (float) (c1 / SHEET_COLS), (float) (r1 / rowsAll))) {
+                        return;
+                    }
+                }
+            }
             SheetImages.Img img = SheetImages.get((String) d[0]);
             if (img == null) {
                 return;

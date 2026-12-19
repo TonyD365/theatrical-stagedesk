@@ -10375,6 +10375,9 @@ public final class DeskEngine {
             }
             int[] g = groups.get(groupEdit);
             message = "Group " + tname(groupEdit) + (g == null ? ": new, type channels" : ": " + g.length + " ch");
+            if (g != null) {
+                g5b.restoreGroupCells(groupEdit); // a group recorded with cells brings them back, as in Live
+            }
             return true;
         }
         if (groupEdit < 0) {

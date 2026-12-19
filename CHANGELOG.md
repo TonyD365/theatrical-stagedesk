@@ -12,13 +12,16 @@ Eos gap batch 5b (builds on batch 5a): multicell fixtures, frames, Magic Sheet l
 
 ### Finished later in batch 5b
 - **Multicell:** cell values are recorded into cues (and track), palettes, presets and groups; `Group Cells`, `Minus Cells`, `Convert to Cell`, `Edit Multicell` (DMX offset, own level) and Flexichannel **Cells Off / Masters Off**; Live shows a tile per cell.
-- **Frames:** up to 16 frames, 9 and 16 frame layouts, **Split Frame**, **Merge Frame** and **Edge In / Out** resize rows in the tab tools menu; frames are drawn at one scale (no squeezing); own layouts are saved.
-- **Magic Sheet:** `Obj Position x / y` (free positions for objects and channels), `Obj Group` (objects move together) and `Background n` (a .png from config/stagedesk/magicsheets behind the objects, saved by name).
+- **Frames:** up to 16 frames, 9 and 16 frame layouts, **Split Frame**, **Merge Frame** and **Edge In / Out** resize rows in the tab tools menu; each frame lays its tab out at the frame's real size (rows and columns reflow, text stays normal size); own layouts are saved.
+- **Magic Sheet:** `Obj Position x / y` (free positions for objects and channels), `Obj Group` (objects move together) and `Background n` (a .png from config/stagedesk/magicsheets behind the objects, drawn as a real texture at full resolution and true colours, saved by name).
 - **Augment3d:** aiming and the drawing use the fixture's yaw, pitch and roll.
+- **Magic Sheet background:** the picture is a real texture (full resolution, true colours) under the objects.
+- **Frames:** every frame lays its tab out at its own size, like Eos, instead of a scaled copy.
+- **Groups:** a tap on a group (Group List, Direct Selects) brings back its recorded cells like `Group n Enter`.
 
 ### Still not in Eos terms
 - Augment3d: no scenic models, MVR / GDTF, tethering or view modes (the Minecraft world is the scene).
-- Magic Sheet: no per-object pixel sizes; the background is drawn in quarter-cell blocks.
+- Magic Sheet: no per-object pixel sizes; the web mirror still shows the background in coarse blocks.
 
 ---
 

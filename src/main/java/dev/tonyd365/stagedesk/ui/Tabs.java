@@ -20,7 +20,8 @@ public final class Tabs {
 
     /** The part of a monitor a tab may draw in: between the top bar and the tab bar (monitor 2's sits above its CIA and softkeys). */
     public static double[] area(int m) {
-        return new double[] {0, 46, TAB_S1 + off(m) + 0.15, TOP_S0};
+        double[] v = viewport();
+        return new double[] {0, v == null ? 46 : Math.min(46, v[0]), TAB_S1 + off(m) + 0.15 + lift(), TOP_S0};
     }
 
     /** The box tree of {@code tab} on monitor {@code m}, or null while the tab is not migrated. */
@@ -97,7 +98,7 @@ public final class Tabs {
         list.x0 = 1;
         list.x1 = 1 + 3 * BR_COL_W;
         list.s1 = BR_TOP;
-        list.s0 = TAB_S1 + off(m) + 0.2;
+        list.s0 = TAB_S1 + off(m) + lift() + 0.2;
         root.data = list;
         root.add(list);
         return root;
@@ -117,7 +118,7 @@ public final class Tabs {
             case 2 -> {
                 root.add(Box.at(1, 27, y - 1.2, y).noClip().paint("homeBtn", new Object[] {"Record Snapshot Of Monitor " + (m + 1), 0}).hit(new Hit("homesnaprec", m, null, m)));
                 y -= 1.5;
-                for (int i = 0; i < d.monSnaps.size() && y > TAB_S1 + off(m) + 1.5; i++) {
+                for (int i = 0; i < d.monSnaps.size() && y > TAB_S1 + off(m) + lift() + 1.5; i++) {
                     root.add(Box.at(1, 27, y - 1.2, y).noClip().paint("homeBtn", new Object[] {d.monSnaps.get(i).name(), 0}).hit(new Hit("homesnap", i, null, m)));
                     y -= 1.5;
                 }
@@ -157,7 +158,7 @@ public final class Tabs {
     public static Box mlControls(DeskEngine e, int m) {
         Box root = rootBox(new Hit("mlwheel", m, null, 0)).flags(Box.WHEEL);
         Box sc = root;
-        double bottom = TAB_S1 + off(m) + 0.2;
+        double bottom = TAB_S1 + off(m) + lift() + 0.2;
         int[] sel = e.selection;
         int ch0 = sel.length == 0 ? -1 : sel[0];
         sc.add(text(0.5, 20, CONTENT_S1 - 0.05, 0.7, 0, ORANGE, "ML Controls"));
@@ -732,7 +733,7 @@ public final class Tabs {
     /** The Cue List rows that fit in PSD format {@code fmt} on monitor m. */
     public static int psdRows(int m, int fmt) {
         double top = fmt == 1 ? CUE_TOP - PSD_PANEL : CUE_TOP;
-        return Math.max(1, Math.min(CUE_ROWS, (int) Math.floor((top - (TAB_S1 + off(m) + 0.15 + PSD_MASTER)) / CUE_ROW_H)));
+        return Math.max(1, Math.min(CUE_ROWS, (int) Math.floor((top - (TAB_S1 + off(m) + lift() + 0.15 + PSD_MASTER)) / CUE_ROW_H)));
     }
 
     public static Box psd(DeskEngine e, int m) {

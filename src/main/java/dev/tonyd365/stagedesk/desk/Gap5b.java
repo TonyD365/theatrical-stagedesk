@@ -678,10 +678,14 @@ public final class Gap5b {
 
     /** {@code Group n}: selects the group, and the cells it was recorded with. */
     private boolean selectGroupCells(List<String> t) {
-        if (t.size() != 2 || !t.get(0).equals("GROUP") || !DeskEngine.isNumber(t.get(1))) {
-            return false;
+        if (e.groupMode || t.size() != 2 || !t.get(0).equals("GROUP") || !DeskEngine.isNumber(t.get(1))) {
+            return false; // in the Group List the pick is an edit (groupListCommand), which brings the cells back itself
         }
-        int g = (int) DeskEngine.number(t, 1);
+        return restoreGroupCells((int) DeskEngine.number(t, 1));
+    }
+
+    /** The group's channels and the cells it was recorded with become the selection (false: the group has no recorded cells). */
+    public boolean restoreGroupCells(int g) {
         TreeSet<Integer> s = grpCells.get(g);
         int[] chs = e.groups.get(g);
         if (s == null || chs == null) {
