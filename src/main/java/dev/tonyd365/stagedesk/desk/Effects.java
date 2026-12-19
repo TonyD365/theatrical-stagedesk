@@ -85,6 +85,8 @@ public final class Effects {
          * trail (-1 even, else 0-200 % of the cycle between groups); attribute flags; duration in cycles (0 infinite). */
         public String label = "";
         public int entry, exit, entryTime = 20, exitTime = 20, grouping, trail = -1, attrs, cycles;
+        /** Random Modifier: -1 as before, 0 continuously random (a new behavior at every start), 1-9999 a fixed behavior. */
+        public int randMod = -1;
         /** F3 / F4: the chart of a Step or Absolute effect, one row per step (empty: the plain steps / colour list). */
         public final List<Step> chart = new ArrayList<>();
         /** F12: ten variables (0-100) the chart's On / Off / Level can name. */
@@ -189,6 +191,12 @@ public final class Effects {
         if (pct != 100) {
             clockShift.merge(src, pct / 100.0 - 1, Double::sum);
         }
+    }
+
+    /** A Global Effects fader: the source's size is scaled on top of what it has (called every tick). */
+    public void scaleSize(int src, int pct) {
+        int now = sizePct.getOrDefault(src, 100);
+        sizeOf(src, now * pct / 100);
     }
 
     public void sizeOf(int src, int pct) {
@@ -447,6 +455,7 @@ public final class Effects {
         e.grouping = o.grouping;
         e.trail = o.trail;
         e.attrs = o.attrs;
+        e.randMod = o.randMod;
         e.cycles = o.cycles;
         o.chart.forEach(x -> e.chart.add(x.copy()));
         System.arraycopy(o.vars, 0, e.vars, 0, VARS);
@@ -859,7 +868,7 @@ public final class Effects {
             double cyc = Math.max(1, e.cycle * 2);
             if ((e.attrs & RANDOM_RATE) != 0) {
                 // F7 Random Rate: each channel runs at its own speed (70-130 % of the cycle)
-                cyc *= 0.7 + Math.floorMod((long) idx * 7919L + 13, 61L) / 100.0;
+                cyc *= 0.7 + Math.floorMod((long) idx * 7919L + 13 + (e.randMod < 0 ? 0 : e.randMod == 0 ? r.start() : e.randMod * 104729L), 61L) / 100.0;
             }
             double now = r.stopAt() >= 0 && e.exit == 6 ? r.stopAt() : clock(r.src()); // Stop and Hold freezes it
             if (bpmOv.containsKey(r) && !(r.stopAt() >= 0 && e.exit == 6)) {
@@ -876,7 +885,7 @@ public final class Effects {
             int n = nElems;
             int ord = idx;
             if ((e.attrs & RANDOM_GROUP) != 0) {
-                ord = (int) Math.floorMod((long) idx * 7919L + r.start(), (long) Math.max(1, n));
+                ord = (int) Math.floorMod((long) idx * 7919L + (e.randMod > 0 ? e.randMod * 104729L : r.start()), (long) Math.max(1, n));
             }
             int grp = e.grouping > 0 ? ord / e.grouping : ord;
             int groups = e.grouping > 0 ? (n + e.grouping - 1) / e.grouping : n;
@@ -1017,6 +1026,9 @@ public final class Effects {
         if (e.bpm > 0) {
             c.putInt("bpm", e.bpm);
         }
+        if (e.randMod != -1) {
+            c.putInt("rm", e.randMod);
+        }
         c.putString("label", e.label);
         ListTag rows = new ListTag();
         for (Step st : e.chart) {
@@ -1056,6 +1068,7 @@ public final class Effects {
         }
         e.label = c.getString("label");
         e.bpm = c.getInt("bpm");
+        e.randMod = c.contains("rm") ? c.getInt("rm") : -1;
         for (Tag t : c.getList("chart", Tag.TAG_COMPOUND)) {
             CompoundTag r = (CompoundTag) t;
             Step st = new Step();
@@ -1083,6 +1096,13 @@ public final class Effects {
         effects.forEach((n, e) -> ef.putIntArray(Integer.toString(n), new int[] {e.type, e.pattern, e.param, e.size, e.cycle, e.steps,
             e.entry, e.exit, e.entryTime, e.exitTime, e.grouping, e.trail, e.attrs, e.cycles}));
         tag.put("effects", ef);
+        CompoundTag rm = new CompoundTag();
+        effects.forEach((n, e) -> {
+            if (e.randMod != -1) {
+                rm.putInt(Integer.toString(n), e.randMod);
+            }
+        });
+        tag.put("fxRand", rm);
         CompoundTag bp = new CompoundTag();
         effects.forEach((n, e) -> {
             if (e.bpm > 0) {
@@ -1158,6 +1178,7 @@ public final class Effects {
                     fe.cycles = a[13];
                 }
                 fe.label = tag.getCompound("fxLabels").getString(k);
+                fe.randMod = tag.getCompound("fxRand").contains(k) ? tag.getCompound("fxRand").getInt(k) : -1;
             }
         }
         CompoundTag fb = tag.getCompound("fxBpm");

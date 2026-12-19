@@ -902,6 +902,9 @@ public final class Tabs {
             // Eos: seven section buttons, the Link icon and the size key {A}
             double bx = 0.4;
             for (int i = 0; i < DeskEngine.ABOUT_SECTIONS.length; i++) {
+                if ((e.g5.aboutHidden & (1 << i)) != 0) {
+                    continue; // hidden from the About menu
+                }
                 root.add(Box.at(bx, bx + 5.5, 18.7, 19.9).noClip().paint("aboutBtn", new Object[] {DeskEngine.ABOUT_SECTIONS[i], e.aboutSection == i && e.aboutMode.isEmpty()})
                         .hit(new Hit("aboutsec", i, null, m)));
                 bx += 5.65;

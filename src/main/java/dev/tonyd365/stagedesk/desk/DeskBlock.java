@@ -539,6 +539,10 @@ public class DeskBlock extends BaseEntityBlock {
             case "wheel" -> e.wheel((int) h.value());
             case "select" -> {
                 int sl = e.faderSlot(h.index());
+                if (sl >= 0 && e.g5.faderLoad(sl)) {
+                    be.changed(); // [Learn] & [Load], [Rate] & [Load], [Record] & [Load], [Stop Effect] & [Load]
+                    return;
+                }
                 if (sl >= 0 && e.tokens.equals(java.util.List.of("LOAD"))) {
                     // T9: [Load] and an unmapped fader's button start a temporary list of presets and palettes
                     e.tokens.clear();
@@ -616,6 +620,10 @@ public class DeskBlock extends BaseEntityBlock {
                 }
             }
             case "bump" -> {
+                if (e.g5.faderBump(h.index())) {
+                    be.changed(); // [Update] & [Sub Bump]
+                    return;
+                }
                 if (e.g3.pageSubsBump(h.index())) {
                     be.changed(); // {Page Subs}: the bump button picks the fader page
                     return;
@@ -897,6 +905,9 @@ public class DeskBlock extends BaseEntityBlock {
 
     /** A tap on a row of a list display puts that item on the command line. */
     private static void listRow(DeskEngine e, int m, int row, double col) {
+        if (!e.g5.inCell) {
+            return; // Setup > Device > Displays {In-Cell Editing} off: the cells of a display are not clickable
+        }
         switch (e.displays.current(m)) {
             case Displays.ABOUT -> {
                 if (e.aboutCh >= 0 && e.aboutSection == 0 && e.aboutMode.isEmpty()) {
