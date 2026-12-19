@@ -460,6 +460,8 @@ public final class DeskEngine {
         public int fdelay = -1, cdelay = -1, bdelay = -1;
         /** Discrete timing by channel: [ch * 4 + k] k 0 intensity, 1 focus, 2 color, 3 beam, in tenths (-1 the cue's). */
         public final int[] chTime = newMinus(CHANNELS * 4);
+        /** Discrete delay by channel in tenths (-1 the cue's), for the channel's intensity and parameters. */
+        public final int[] chDelay = newMinus(CHANNELS);
         /** Channel-level Assert ("a") and Mark ("M": the channel's parameters move in the dark before this cue). */
         public final boolean[] assertCh = new boolean[CHANNELS], markCh = new boolean[CHANNELS];
         /** {Scene}: the cue starts a scene (green bar in the PSD) with this name; {Execute} Macro n when the cue runs (-1). */
@@ -542,6 +544,7 @@ public final class DeskEngine {
             cdelay = o.cdelay;
             bdelay = o.bdelay;
             System.arraycopy(o.chTime, 0, chTime, 0, chTime.length);
+            System.arraycopy(o.chDelay, 0, chDelay, 0, CHANNELS);
             System.arraycopy(o.assertCh, 0, assertCh, 0, CHANNELS);
             System.arraycopy(o.markCh, 0, markCh, 0, CHANNELS);
             scene = o.scene;
@@ -11663,6 +11666,10 @@ public final class DeskEngine {
         return n;
     }
 
+    static int timeOf(List<String> t, int i) {
+        return time(t, i);
+    }
+
     int levelOf(List<String> t) {
         return level(t);
     }
@@ -15146,6 +15153,7 @@ public final class DeskEngine {
                 c.putString("note", q.note);
                 c.putBoolean("preheat", q.preheat);
                 putSparse(c, "chTime", q.chTime, -1);
+                putSparse(c, "chDelay", q.chDelay, -1);
                 c.putByteArray("assertCh", bits(q.assertCh));
                 c.putByteArray("markCh", bits(q.markCh));
                 if (q.autoMarkOff) {
@@ -15849,6 +15857,7 @@ public final class DeskEngine {
                         cue.bdelay = ea2[2];
                         cue.execMacro = ea2[3];
                         getSparse(c, "chTime", cue.chTime, -1);
+                        getSparse(c, "chDelay", cue.chDelay, -1);
                         unbits(c.getByteArray("assertCh"), cue.assertCh);
                         unbits(c.getByteArray("markCh"), cue.markCh);
                         cue.autoMarkOff = c.getBoolean("amOff");

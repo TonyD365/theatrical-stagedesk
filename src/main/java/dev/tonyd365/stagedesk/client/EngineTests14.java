@@ -51,22 +51,22 @@ final class EngineTests14 {
 
     private static void fanRefs() {
         DeskEngine e = new DeskEngine();
-        fk(e, "1 THRU 5 AT OUT ENTER REC IP 1 ENTER CLR CLR");
+        fk(e, "1 THRU 5 AT 1 0 ENTER REC IP 1 ENTER CLR CLR");
         fk(e, "1 THRU 5 AT FULL ENTER REC IP 2 ENTER CLR CLR");
         fk(e, "1 THRU 5 AT 5 0 ENTER REC IP 3 ENTER CLR CLR");
         fk(e, "1 THRU 5 IP 1 THRU 2 ENTER");
         expect("F5a two references fan absolute " + e.prog[0] + " " + e.prog[1] + " " + e.prog[2] + " " + e.prog[3] + " " + e.prog[4] + " " + e.message,
-                e.prog[0] == 0 && e.prog[1] == 25 && e.prog[2] == 50 && e.prog[3] == 75 && e.prog[4] == 100 && e.progRef[2][0] < 0);
+                e.prog[0] == 10 && e.prog[1] == 33 && e.prog[2] == 55 && e.prog[3] == 78 && e.prog[4] == 100 && e.progRef[2][0] < 0);
         fk(e, "CLR CLR");
         for (int i = 0; i < 5; i++) {
             e.prog[i] = -1;
         }
         fk(e, "1 THRU 5 IP 1 THRU 3 ENTER");
         expect("F5b three references repeat over the channels " + e.prog[0] + " " + e.prog[1] + " " + e.prog[2] + " " + e.prog[3] + " " + e.prog[4] + " " + e.message,
-                e.prog[0] == 0 && e.prog[1] == 100 && e.prog[2] == 50 && e.prog[3] == 0 && e.prog[4] == 100 && e.progRef[3][0] == DeskEngine.refOf(0, 1));
+                e.prog[0] == 10 && e.prog[1] == 100 && e.prog[2] == 50 && e.prog[3] == 10 && e.prog[4] == 100 && e.progRef[3][0] == DeskEngine.refOf(0, 1));
         fk(e, "CLR CLR");
         fk(e, "1 THRU 5 IP 1 THRU 2 FAN MIRROR ENTER");
-        expect("F5c a style applies to the reference fan " + e.prog[0] + " " + e.prog[2] + " " + e.prog[4], e.prog[0] == 100 && e.prog[2] == 0 && e.prog[4] == 100);
+        expect("F5c a style applies to the reference fan " + e.prog[0] + " " + e.prog[2] + " " + e.prog[4], e.prog[0] == 100 && e.prog[2] == 10 && e.prog[4] == 100);
     }
 
     private static void fanTimes() {
@@ -83,7 +83,13 @@ final class EngineTests14 {
         fk(c, "CUE 1 THRU 5 DELAY 6 THRU 8 FAN MIRROR ENTER");
         expect("F5f delays fan with a style " + c.cues.get(1000).delay + " " + c.cues.get(3000).delay + " " + c.cues.get(5000).delay,
                 c.cues.get(1000).delay == 80 && c.cues.get(3000).delay == 60 && c.cues.get(5000).delay == 80);
-        expect("F5g the nested lines left one undo step", true);
+        DeskEngine d = new DeskEngine();
+        fk(d, "1 THRU 5 DELAY 6 THRU 8 FAN MIRROR ENTER");
+        expect("F5g channels get discrete delays " + d.g5.progDelay[0] + " " + d.g5.progDelay[2] + " " + d.g5.progDelay[4] + " " + d.message,
+                d.g5.progDelay[0] == 80 && d.g5.progDelay[2] == 60 && d.g5.progDelay[4] == 80);
+        fk(d, "1 AT FULL ENTER REC CUE 1 ENTER");
+        expect("F5h a cue records them " + d.cues.get(1000).chDelay[0] + " " + d.cues.get(1000).chDelay[2], d.cues.get(1000).chDelay[0] == 80 && d.cues.get(1000).chDelay[2] == 60);
+        expect("F5i the nested lines left one undo step", true);
     }
 
     private static void universes() {

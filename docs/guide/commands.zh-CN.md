@@ -186,6 +186,18 @@ Cue 编号范围是 0.001 到 9999.999(`Cue 5.05`)。`Go`、`Stop/Back` 和 mast
 - **多部件与复合通道**(Patch):对已有灯位的通道再次设置地址,会自动增加 Part 2;`1 Part 2 At 5 Type <配置文件>` 给部件指定自己的灯具类型,例如部件 1 为调光器、部件 2 为 RGB 灯,整体是一个通道:亮度来自部件 1,颜色来自部件 2(Live 里编码轮和拾色器可用)。`1 Part 1 Thru 5` 选择部件;灯位表把部件显示为子行。
 - **标记(Mark)**:`1 Mark Cue 9 Enter` 指向不存在的 Cue 时会提示 `Create Mark Cue?`,再按 Enter 创建。`Cue 5 Mark High Priority` / `Low Priority` 标记高/低优先级标记 Cue(`mh` / `ml`,被使用后大写)。
 
+## 第 5a 批:扇形、Patch、推子、效果、演出控制
+
+- **扇形引用与时间。** `1 Thru 5 Int Palette 1 Thru 3 Enter` 把调色板依次循环分配给通道(通道引用这些调色板);只有两个引用(`Int Palette 1 Thru 2`)时,通道得到两者之间的绝对数值。`1 Thru 5 Time 6 Thru 10 Enter` 扇形分配独立时间,`Cue 1 Thru 5 Time 6 Thru 10`、`Cue 1 Part 1 Thru 3 Time 6 Thru 8` 分配 Cue 与 Part 的时间,`Delay` 同理(`1 Thru 5 Delay 6 Thru 8 Fan Mirror`;通道的独立延时随下一个 Cue 记录)。扇形样式(`Mirror`、`Reverse`、`Center`、`Repeat n`、`Cluster n`)同样适用。
+- **Patch。** `1 Thru 3 At 3 / Enter` 把通道移到宇宙 3,偏移不变;`Address 2 /` 选中宇宙 2 里已接的通道;`Address 2 / Copy To Copy To Address 3 /` 移动整个宇宙;`Address 2 / Unpatch` 取消接线。`Copy To` 有 `Plus Show`(Patch 加所有记录目标)、`Only Show`(只有记录目标,不动 Patch 数据)、`Only Text`(只有备注与关键词)。`Move To` 与 `1 Swap 2` 总是连整个演出一起处理:Cue、调色板、子推、编组和效果。
+- **文本栏位。** `Text 1 Label Enter` 重命名文本栏(Patch 表头随之改变);`Delete Text 1 <词> Enter Enter` 从所有通道的文本 1 里删除该关键词。
+- **Stop All。** `5 Stop Effect Enter` 停止通道 5 上的效果;`5 Stop Effect Stop Effect Enter` 给它打上 Stop All 标记,下一个 Cue 会记录(Cue 列表显示 `STOP`):该 Cue 播放时,停止这些通道上来自其他来源的效果。
+- **推子。** 新增类型 **Master Only**(默认 Full;`Fader 1 At 30 Enter` 可设任何推子的电平)和 **Global Effects**(`Fader 2 Rate / Size / Effect / Out`、`Manual`,以及过滤 `Cue l`、`Sub s`、`Effect e`、`Chan list`;控制运行中效果的速率与大小)。`Fader 1 Type 8` 按编号选类型。`Fader 1 Copy To Fader 4 Attrs Only` 只复制推子属性,不复制电平、效果和标签。`Update` + 子推的 Bump 只更新该子推;`Learn` + 推子的 Load 打开推子配置;`Record` + 带 Cue 列表推子的 Load 记录它的下一个 Cue;`Stop Effect` + Load 停止该推子的效果。
+- **速率覆盖。** `Rate 5 0 Enter` 把播放减速到 50 %(最高 2000 %);`Rate` + 某推子的 Load 只控制该推子;`Rate Enter` 关闭并恢复 100 %。
+- **效果。** `Effect 3 Random Modifier 7 Enter`(编辑器与 Live 都可用):0 为持续随机,1-9999 为 Random Group / Random Rate 效果的固定随机行为。
+- **演出控制事件。** `Event 1 / 1 Level By Address 2 / 1 Enter` 让该地址取输入的电平(`Event 1 / 1 At 50 Enter`);`Event 2 / 1 Time After Sunrise 60 Enter` 在日出一小时后触发(Minecraft 的一天从日出开始,日落在半天之后);`Event n / m Cue 5` 跳到某个 Cue。
+- **显示与设置。** `Favorite Display`(星标,标签页菜单里也有)决定 `Displays` 打开哪个显示而不是 Browser;`Lock CIA`、`Collapse CIA`、`Collapse Params`、`Lock Encoders`(按任意编码轮页键解锁)、`Flexi Encoders`、`Hide / Show About Tab`、About Patch 里的 `Next / Last Unpatched`、`Shift + Displays` 切换魔术表的 Limited Expand 模式。About 默认为联动。Setup 新增 24 Hour Clock、In-Cell Editing、Record Target Color Brightness、Create Virtual HSB 与 Display Colors In D65。
+
 ## 与 Eos 的差别
 
 只有两点:

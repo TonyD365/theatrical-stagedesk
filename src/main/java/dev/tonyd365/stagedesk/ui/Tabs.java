@@ -1010,7 +1010,9 @@ public final class Tabs {
             head.add(Box.at(36, 38.5, CONTENT_S1 - 0.8, CONTENT_S1 + 0.05).noClip().paint("sheetPan", "<").hit(new Hit("mspan", -1, null, m)));
             head.add(Box.at(39, 41.5, CONTENT_S1 - 0.8, CONTENT_S1 + 0.05).noClip().paint("sheetPan", ">").hit(new Hit("mspan", 1, null, m)));
         }
-        root.add(head);
+        if (!e.g5.sheetLimited) {
+            root.add(head); // Limited Expand Mode ([Shift] & [Displays]): the sheet alone, its controls hidden
+        }
         Box grid = Box.at(0, 46, SHEET_TOP - vis * rh, SHEET_TOP).noClip().flags(Box.WHEEL);
         for (int vr = 0; vr < vis; vr++) {
             int abs = top + vr;

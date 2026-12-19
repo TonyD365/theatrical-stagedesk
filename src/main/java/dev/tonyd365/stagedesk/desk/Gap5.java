@@ -43,6 +43,8 @@ public final class Gap5 {
     public int recColorBrightness = 50;
     /** Channel flags for the next cue ([chan] Stop Effect Stop Effect): stop effects from other sources when it plays. */
     public final boolean[] progStop = new boolean[CH];
+    /** Discrete delays of channels typed, in tenths (-1 none), recorded with the next cue. */
+    public final int[] progDelay = newMinus(CH);
     /** Global Effects fader options per fader: mode (0 Effect Rate, 1 Effect Size, 2 Disabled, 3 Effect Master), Manual only. */
     public final int[] gfxMode = new int[DeskEngine.SUBS];
     public final boolean[] gfxManual = new boolean[DeskEngine.SUBS];
@@ -252,7 +254,10 @@ public final class Gap5 {
         if (t.isEmpty()) {
             return false;
         }
-        return fanRefs(t) || fanTimes(t) || universe(t) || patchCopy(t) || textFields(t) || stopEffects(t) || faderCommand(t) || rateCommand(t)
+        if (t.size() == 3 && t.get(0).equals("TEXTK") && t.get(2).equals("LABEL") && startRename(t.subList(0, 2))) {
+            return true; // Text 1 Label: the name of the text field
+        }
+        return fanRefs(t) || fanTimes(t) || chanDelay(t) || universe(t) || patchCopy(t) || textFields(t) || stopEffects(t) || faderCommand(t) || rateCommand(t)
                 || eventCommand(t);
     }
 
@@ -460,9 +465,6 @@ public final class Gap5 {
                 }
             }
         } else if (e.selectionTokensOnly(head)) {
-            if (what.equals("DELAY")) {
-                throw new IllegalArgumentException("a channel's own delay: use Cue n Delay");
-            }
             int[] sel = e.parseSelection(head);
             for (int ch : sel) {
                 targets.add(l("CHAN", Integer.toString(ch + 1)));
@@ -486,6 +488,28 @@ public final class Gap5 {
             e.selection = keepSel;
         }
         e.message = what.charAt(0) + what.substring(1).toLowerCase() + " " + va + " to " + vb + " fanned over " + n;
+        return true;
+    }
+
+    /** {@code [chans] Delay t Enter}: a discrete delay of those channels, recorded with the next cue (no time removes it). */
+    private boolean chanDelay(List<String> t) {
+        int di = t.indexOf("DELAY");
+        if (di < 1 || t.get(0).equals("CUE") || t.get(0).equals("EFFECT") || t.get(0).equals("SUB") || t.contains("AT") || t.contains("REC") || t.contains("COPY")
+                || t.contains("MOVE") || t.contains("LABEL") || t.contains("FOLLOW") || t.contains("HANG") || e.patchMode || t.contains("THRU") && di + 1 < t.size()
+                && t.subList(di, t.size()).contains("THRU") || di + 2 < t.size()) {
+            return false;
+        }
+        List<String> head = new ArrayList<>(t.subList(0, di));
+        if (!e.selectionTokensOnly(head)) {
+            return false;
+        }
+        int v = di + 1 < t.size() ? DeskEngine.timeOf(t, di + 1) : -1;
+        int[] sel = e.parseSelection(head);
+        for (int ch : sel) {
+            progDelay[ch] = v;
+        }
+        e.selection = sel;
+        e.message = "Discrete delay " + (v < 0 ? "removed" : v / 10F + " s") + ": " + sel.length + " ch";
         return true;
     }
 
@@ -801,6 +825,9 @@ public final class Gap5 {
         flip(c.blockedCh, f, d, mode);
         flip(c.iblockCh, f, d, mode);
         flip(c.stopCh, f, d, mode);
+        int df = c.chDelay[f], dd = c.chDelay[d];
+        c.chDelay[d] = df;
+        c.chDelay[f] = mode == 2 ? dd : mode == 1 ? -1 : df;
         for (int k = 0; k <= NP; k++) {
             boolean bf = c.autoBlk[f * (NP + 1) + k], bd = c.autoBlk[d * (NP + 1) + k];
             c.autoBlk[d * (NP + 1) + k] = bf;
@@ -960,8 +987,12 @@ public final class Gap5 {
         return false;
     }
 
-    /** The Stop All flags typed since the last cue went into {@code c}. */
+    /** The Stop All flags and discrete delays typed since the last cue went into {@code c}. */
     public void recordStops(Cue c, int ch) {
+        if (progDelay[ch] >= 0) {
+            c.chDelay[ch] = progDelay[ch];
+            progDelay[ch] = -1;
+        }
         if (progStop[ch]) {
             c.stopCh[ch] = true;
             progStop[ch] = false;
@@ -1475,6 +1506,7 @@ public final class Gap5 {
             ps[i] = (byte) (progStop[i] ? 1 : 0);
         }
         g.putByteArray("progStop", ps);
+        g.putIntArray("progDelay", progDelay);
         CompoundTag ev = new CompoundTag();
         events.forEach((k, v) -> ev.putIntArray(k, new int[] {v.sun, v.minutes, v.action, v.a, v.b}));
         g.put("events", ev);
@@ -1486,6 +1518,7 @@ public final class Gap5 {
         Arrays.fill(gfxMode, 0);
         Arrays.fill(gfxManual, false);
         Arrays.fill(progStop, false);
+        Arrays.fill(progDelay, -1);
         events.clear();
         if (!tag.contains("g5")) {
             return;
@@ -1514,6 +1547,8 @@ public final class Gap5 {
         for (int i = 0; i < Math.min(gb.length, gfxManual.length); i++) {
             gfxManual[i] = gb[i] != 0;
         }
+        int[] pdl = g.getIntArray("progDelay");
+        System.arraycopy(pdl, 0, progDelay, 0, Math.min(pdl.length, CH));
         byte[] ps = g.getByteArray("progStop");
         for (int i = 0; i < Math.min(ps.length, CH); i++) {
             progStop[i] = ps[i] != 0;
