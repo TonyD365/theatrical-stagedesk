@@ -20,7 +20,8 @@ public final class Tabs {
 
     /** The part of a monitor a tab may draw in: between the top bar and the tab bar (monitor 2's sits above its CIA and softkeys). */
     public static double[] area(int m) {
-        return new double[] {0, 46, TAB_S1 + off(m) + 0.15, TOP_S0};
+        double[] v = viewport();
+        return new double[] {0, v == null ? 46 : Math.min(46, v[0]), TAB_S1 + off(m) + 0.15 + lift(), TOP_S0};
     }
 
     /** The box tree of {@code tab} on monitor {@code m}, or null while the tab is not migrated. */
@@ -97,7 +98,7 @@ public final class Tabs {
         list.x0 = 1;
         list.x1 = 1 + 3 * BR_COL_W;
         list.s1 = BR_TOP;
-        list.s0 = TAB_S1 + off(m) + 0.2;
+        list.s0 = TAB_S1 + off(m) + lift() + 0.2;
         root.data = list;
         root.add(list);
         return root;
@@ -117,7 +118,7 @@ public final class Tabs {
             case 2 -> {
                 root.add(Box.at(1, 27, y - 1.2, y).noClip().paint("homeBtn", new Object[] {"Record Snapshot Of Monitor " + (m + 1), 0}).hit(new Hit("homesnaprec", m, null, m)));
                 y -= 1.5;
-                for (int i = 0; i < d.monSnaps.size() && y > TAB_S1 + off(m) + 1.5; i++) {
+                for (int i = 0; i < d.monSnaps.size() && y > TAB_S1 + off(m) + lift() + 1.5; i++) {
                     root.add(Box.at(1, 27, y - 1.2, y).noClip().paint("homeBtn", new Object[] {d.monSnaps.get(i).name(), 0}).hit(new Hit("homesnap", i, null, m)));
                     y -= 1.5;
                 }
@@ -157,7 +158,7 @@ public final class Tabs {
     public static Box mlControls(DeskEngine e, int m) {
         Box root = rootBox(new Hit("mlwheel", m, null, 0)).flags(Box.WHEEL);
         Box sc = root;
-        double bottom = TAB_S1 + off(m) + 0.2;
+        double bottom = TAB_S1 + off(m) + lift() + 0.2;
         int[] sel = e.selection;
         int ch0 = sel.length == 0 ? -1 : sel[0];
         sc.add(text(0.5, 20, CONTENT_S1 - 0.05, 0.7, 0, ORANGE, "ML Controls"));
@@ -479,6 +480,11 @@ public final class Tabs {
             root.flags(Box.WHEEL);
         }
         root.data = d;
+        if (tab == Displays.PATCH) {
+            // the Patch sub-tabs: the patch itself and Augment3d (a place and an orientation for each channel)
+            root.add(Box.at(34.5, 45.5, CONTENT_S1 - 0.95, CONTENT_S1 - 0.05).noClip().paint("sheetPan", e.g5b.patchSub == 0 ? "Augment3d" : "Patch")
+                    .hit(new Hit("key", 0, "PATCHSUB", 0)));
+        }
         if (d != null) {
             d.extra.forEach(root::add);
             if (blueList(tab)) {
@@ -727,7 +733,7 @@ public final class Tabs {
     /** The Cue List rows that fit in PSD format {@code fmt} on monitor m. */
     public static int psdRows(int m, int fmt) {
         double top = fmt == 1 ? CUE_TOP - PSD_PANEL : CUE_TOP;
-        return Math.max(1, Math.min(CUE_ROWS, (int) Math.floor((top - (TAB_S1 + off(m) + 0.15 + PSD_MASTER)) / CUE_ROW_H)));
+        return Math.max(1, Math.min(CUE_ROWS, (int) Math.floor((top - (TAB_S1 + off(m) + lift() + 0.15 + PSD_MASTER)) / CUE_ROW_H)));
     }
 
     public static Box psd(DeskEngine e, int m) {
@@ -982,7 +988,16 @@ public final class Tabs {
     public static Box view3d(DeskEngine e, int m) {
         Box root = rootBox(new Hit("none", 0, null, 0));
         root.add(text(0.5, 20, CONTENT_S1 - 0.05, 0.7, 0, ORANGE, "Augment3d"));
-        root.add(Box.at(1, 45, area(m)[2] + 0.45, 24.0).noClip().paint("view3d", null));
+        // the camera: orbit, look down / level, zoom, first view
+        String[] lab = {"<", ">", "^", "v", "+", "-", "Reset"};
+        double x = 27;
+        for (int i = 0; i < lab.length; i++) {
+            double w = i == 6 ? 4.2 : 2.2;
+            root.add(Box.at(x, x + w, CONTENT_S1 - 0.95, CONTENT_S1 - 0.05).noClip().paint("sheetPan", lab[i]).hit(new Hit("a3dcam", i, null, 0)));
+            x += w + 0.4;
+        }
+        double[] vp = {1, 45, area(m)[2] + 0.45, CONTENT_S1 - 1.15};
+        root.add(Box.at(vp[0], vp[1], vp[2], vp[3]).noClip().paint("view3d", vp).flags(Box.DRAG).hit((hx, hs) -> e.g5b.a3dHit(hx, hs, vp, Box.DRAG)));
         return root;
     }
 
@@ -1014,6 +1029,11 @@ public final class Tabs {
             root.add(head); // Limited Expand Mode ([Shift] & [Displays]): the sheet alone, its controls hidden
         }
         Box grid = Box.at(0, 46, SHEET_TOP - vis * rh, SHEET_TOP).noClip().flags(Box.WHEEL);
+        String bgName = e.g5b.sheet.bg();
+        if (bgName != null) {
+            // the background picture, behind everything: its part in view
+            grid.add(Box.at(1, 45, SHEET_TOP - vis * rh, SHEET_TOP).noClip().paint("sheetBg", new Object[] {bgName, top, vis, pan, vcols, cw, rh}));
+        }
         for (int vr = 0; vr < vis; vr++) {
             int abs = top + vr;
             for (int col = pan; col < pan + vcols; col++) {
@@ -1026,9 +1046,29 @@ public final class Tabs {
                 int cover = e.msAnchorOf(cell, -1); // K2: a big object covers several cells; a tap on any of them is a tap on it
                 Hit h = e.layoutEdit ? new Hit("msedit", cell, null, m) : cover >= 0 ? new Hit("msobj", cover, null, m)
                         : ch < 0 ? new Hit("dlist", m, null, 0) : new Hit("grid", ch, Integer.toString(m), 0);
-                grid.add(Box.at(x, x + cw, t - rh, t).noClip().paint("sheetCell", new int[] {cell, ch, col}).hit(h));
+                grid.add(Box.at(x, x + cw, t - rh, t).noClip().paint("sheetCell", new int[] {cell, ch, col, e.g5b.sheet.hidden(cell) ? 1 : 0}).hit(h));
             }
         }
+        // objects and channels at free positions (tenths of a cell from the sheet's top left)
+        for (int a : e.g5b.sheet.freeObjects()) {
+            float[] p = e.g5b.sheet.pos(a);
+            double x = 1 + (p[0] - pan) * cw, t = SHEET_TOP - (p[1] - top) * rh;
+            if (p[0] < pan || p[0] >= pan + vcols || p[1] < top || p[1] >= top + vis) {
+                continue;
+            }
+            int cover = a;
+            Hit h = e.layoutEdit ? new Hit("msedit", a, null, m) : new Hit("msobj", cover, null, m);
+            grid.add(Box.at(x, x + cw, t - rh, t).noClip().paint("sheetCell", new int[] {a, -1, 0, 2}).hit(h));
+        }
+        e.g5b.sheet.freeChannels().forEach((fch, fp) -> {
+            double px = fp[0] / 10.0, py = fp[1] / 10.0;
+            if (px < pan || px >= pan + vcols || py < top || py >= top + vis) {
+                return;
+            }
+            double x = 1 + (px - pan) * cw, t = SHEET_TOP - (py - top) * rh;
+            Hit h = e.layoutEdit ? new Hit("msedit", e.sheetCell[fch], null, m) : new Hit("grid", fch, Integer.toString(m), 0);
+            grid.add(Box.at(x, x + cw, t - rh, t).noClip().paint("sheetCell", new int[] {e.sheetCell[fch], fch, 0, 2}).hit(h));
+        });
         root.add(grid);
         return root;
     }
@@ -1061,7 +1101,7 @@ public final class Tabs {
         Box root = rootBox(new Hit("none", 0, null, 0));
         root.add(Box.at(0, 46, CONTENT_S1 - 0.95, CONTENT_S1 + 0.05).noClip().paint("chanHead", null));
         Box grid = Box.at(0, 46, DeskLayout.gridBottom(e, m), GRID_TOP).noClip().flags(Box.WHEEL).hit(new Hit("dlist", m, null, 0));
-        int[] shown = e.flexiChans();
+        int[] shown = e.tableView ? e.flexiChans() : e.g5b.tiles();
         if (e.tableView) {
             for (DeskLayout.TItem t : DeskLayout.tableItems(e, m)) {
                 Box b = Box.at(t.x0(), t.x1(), t.s0(), t.s1()).noClip().paint("tvItem", t);
@@ -1082,7 +1122,7 @@ public final class Tabs {
                     }
                     int ch = shown[idx];
                     double x0 = DeskLayout.colX(e, m, col) + 0.05;
-                    boolean gap = idx > 0 && col > 0 && shown[idx - 1] != ch - 1;
+                    boolean gap = idx > 0 && col > 0 && ch < 1000 && shown[idx - 1] < 1000 && shown[idx - 1] != ch - 1;
                     grid.add(Box.at(x0, x0 + tw - 0.1, tops[row + 1] + 0.3, tops[row]).noClip().paint("chTile", new int[] {ch, gap ? 1 : 0})
                             .hit(new Hit("grid", ch, Integer.toString(m), 0)));
                 }

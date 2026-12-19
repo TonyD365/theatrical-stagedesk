@@ -600,6 +600,7 @@ public class DeskBlockEntity extends BlockEntity {
         }
         var cs = dev.tonyd365.stagedesk.compat.Dmx.consumers(sl, networkId, engine.universe);
         java.util.List<Integer> r = new java.util.ArrayList<>();
+        boolean worldMoved = false;
         consumers = cs == null ? 0 : cs.size();
         if (cs != null) {
             for (var c : java.util.List.copyOf(cs)) {
@@ -621,12 +622,14 @@ public class DeskBlockEntity extends BlockEntity {
                             yaw = st.getValue(BlockStateProperties.HORIZONTAL_FACING).toYRot();
                         }
                         engine.tracking.fixture[ch] = new double[] {b.getBlockPos().getX() + 0.5, b.getBlockPos().getY() + 0.5, b.getBlockPos().getZ() + 0.5, yaw};
+                        worldMoved |= engine.g5b.setWorld(ch, b.getBlockPos().getX() - worldPosition.getX(), b.getBlockPos().getY() - worldPosition.getY(),
+                                b.getBlockPos().getZ() - worldPosition.getZ(), yaw);
                     }
                 }
             }
         }
         int[] n = r.stream().mapToInt(Integer::intValue).toArray();
-        if (!java.util.Arrays.equals(n, rig)) {
+        if (!java.util.Arrays.equals(n, rig) || worldMoved) {
             rig = n;
             changed();
         }

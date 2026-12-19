@@ -639,6 +639,11 @@ public class DeskBlock extends BaseEntityBlock {
                 }
             }
             case "grid" -> {
+                if (h.index() >= 1000) {
+                    e.g5b.touchCell(h.index() % 1000, h.index() / 1000);
+                    break;
+                }
+                e.g5b.clearCells();
                 // tap selects; holding right-click across tiles drags a range
                 Long dt = player == null ? null : DRAG_T.get(player.getUUID());
                 long now = be.getLevel() == null ? 0 : be.getLevel().getGameTime();
@@ -891,6 +896,10 @@ public class DeskBlock extends BaseEntityBlock {
                 e.message = e.layoutEdit ? "Magic Sheet edit: type an object (Group 5, CP 3, Macro 1, Cue 4) or Label and tap a cell; tap an object to move it"
                         : "Magic Sheet edit off";
             }
+            case "frame" -> e.displays.focusFrame((int) h.value(), h.index());
+            case "a3dsel" -> e.g5b.a3dSelect(h.index());
+            case "a3dfloor" -> e.g5b.aimFloor(h.index() / 10.0, h.value() / 10.0);
+            case "a3dcam" -> e.g5b.camera(h.index());
             case "msedit" -> e.msEdit(h.index());
             case "msobj" -> e.msTap(h.index());
             case "lmove" -> e.moveToCell("pix".equals(h.key()) ? e.pixCell : e.sheetCell, h.index());

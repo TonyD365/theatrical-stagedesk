@@ -455,6 +455,8 @@ public final class DeskEngine {
          * {Link/Loop} the cue to load after this one (list, cue key; -1 none) and its loop count (-1 none, 0 forever),
          * the down delay ({Delay} / n, -1 = the delay). */
         public int rate = 100, curve = -1, linkList = -1, linkKey = -1, loop = -1, ddelay = -1;
+        /** Multicell values this cue holds: channel * 100 + cell -> {intensity %, red, green, blue}, -1 = not held (tracks from before). */
+        public final java.util.TreeMap<Integer, float[]> cells = new java.util.TreeMap<>();
         public boolean allFade;
         /** Category delays in tenths (-1 = the cue delay): focus, color, beam. */
         public int fdelay = -1, cdelay = -1, bdelay = -1;
@@ -513,6 +515,8 @@ public final class DeskEngine {
         public final boolean[] autoBlk = new boolean[CHANNELS * (NP + 1)];
 
         public void copyFrom(Cue o) {
+            cells.clear();
+            o.cells.forEach((k, v) -> cells.put(k, v.clone()));
             System.arraycopy(o.levels, 0, levels, 0, CHANNELS);
             System.arraycopy(o.params, 0, params, 0, params.length);
             System.arraycopy(o.expl, 0, expl, 0, CHANNELS);
@@ -865,6 +869,7 @@ public final class DeskEngine {
             }
         }
         palettes.get(key).put(n, v);
+        g5b.recordPalCells(kind, n, only || recChans != null, update);
         if (nest != null) {
             if (Arrays.stream(nest).anyMatch(x -> x >= 0)) {
                 presetNest.put(n, nest);
@@ -930,11 +935,15 @@ public final class DeskEngine {
             message = PAL_NAMES[kind] + " " + tname(n) + ": no channels selected";
             return;
         }
+        g5b.recallPalCells(kind, n, v);
         int applied = 0;
         boolean abs = palFlag(kind, n, PAL_ABSOLUTE), byType = palFlag(kind, n, PAL_BY_TYPE);
         for (int ch : chans) {
             boolean any = false;
             for (int q : PAL_PARAMS[kind]) {
+                if (g5b.skipOwned(ch, q)) {
+                    continue; // the selected cells take it (Multicell)
+                }
                 int x = v[palSlot(ch, q)];
                 if (x < 0 && byType) {
                     // By Type: another channel of the same fixture type holds the data
@@ -1047,6 +1056,8 @@ public final class DeskEngine {
     /** Eos gap batch 4: staging in Blind, parameter hiding, Tab Configuration, filters, Exclude flags, import / export (see {@link Gap4}). */
     public final Gap4 g4 = new Gap4(this);
     public final Gap5 g5 = new Gap5(this);
+    /** Eos gap batch 5b: multicell fixtures, Augment3d and Magic Sheet shapes (see {@link Gap5b}). */
+    public final Gap5b g5b = new Gap5b(this);
     private static final java.util.Set<String> FX_FIELDS = java.util.Set.of("CHAN", "STEPPAR", "STEPTIME", "INTIME", "DWELL", "DECAY", "ONSTATE",
         "OFFSTATE", "LEVELK", "INSBEFORE", "DEL");
     private static final java.util.Map<String, String> FX_TOOLS = java.util.Map.of("FORM", "FORM", "SCALE", "SCALE", "GAMMA", "GAMMA",
@@ -2136,7 +2147,10 @@ public final class DeskEngine {
             case 4 -> {
                 r.add("Type: " + ft.name());
                 r.add(g5.unpatchedNear(ch));
-                r.add(patch[ch] > 0 ? "Address: " + addrStr(patch[ch]) + " to " + addrStr(patch[ch] + fixtureOwn(ch).slots().length - 1) : "Unpatched");
+                r.add(patch[ch] > 0 ? "Address: " + addrStr(patch[ch]) + " to " + addrStr(patch[ch] + g5b.footprint(ch) - 1) : "Unpatched");
+                if (g5b.cells[ch] > 0) {
+                    r.add("Multicell: " + g5b.cells[ch] + " cells (" + (ch + 1) + ".1 - " + (ch + 1) + "." + g5b.cells[ch] + ")");
+                }
                 var parts = chParts.get(ch);
                 if (parts != null) {
                     parts.forEach((pn, v) -> r.add("Part " + pn + ": " + LIBRARY.get(v[0]).name() + (v[1] > 0 ? "  address " + addrStr(v[1]) : "  unpatched")));
@@ -2754,6 +2768,9 @@ public final class DeskEngine {
         }
         cpPicked = new float[] {(float) r * cpBright / 100F, (float) g * cpBright / 100F, (float) b * cpBright / 100F};
         int n = 0;
+        if (g5b.setColorCells((int) Math.round(r * cpBright / 100), (int) Math.round(g * cpBright / 100), (int) Math.round(b * cpBright / 100))) {
+            return;
+        }
         for (int ch : selection) {
             if (fixture(ch).has(RED)) {
                 progP[ch][RED] = (int) Math.round(r * cpBright / 100);
@@ -4256,7 +4273,32 @@ public final class DeskEngine {
                 message = "Columns are at their default widths";
             }
             case "lock" -> displays.locked[m] = !displays.locked[m];
-            case "newtabs" -> displays.newTabsMon = displays.newTabsMon == m ? -1 : m;
+            case "newtabs" -> {
+                boolean same = displays.newTabsMon == m && displays.newTabsFrame == displays.fsel[m];
+                displays.newTabsMon = same ? -1 : m;
+                displays.newTabsFrame = displays.fsel[m];
+            }
+            case "frames" -> {
+                displays.cycleLayout(m);
+                message = "Frames: " + displays.layoutName(m);
+                keepOpen = true;
+            }
+            case "fsplitc", "fsplitr" -> {
+                message = displays.splitFrame(m, k.equals("fsplitc")) ? "Frame split: " + displays.layoutName(m) : "Error: at most " + Displays.MAX_FRAMES + " frames";
+                keepOpen = true;
+            }
+            case "fmerge" -> {
+                message = displays.mergeFrame(m) ? "Frames merged: " + displays.layoutName(m) : "Error: no frame next to this one has the same width or height";
+                keepOpen = true;
+            }
+            case "fleft", "fright", "ftop", "fbottom", "fleftin", "frightin", "ftopin", "fbottomin" -> {
+                boolean in = k.endsWith("in");
+                String edge = in ? k.substring(0, k.length() - 2) : k;
+                int dir = edge.equals("fleft") ? 0 : edge.equals("fright") ? 1 : edge.equals("ftop") ? 2 : 3;
+                double d = (dir == 0 || dir == 2) == in ? 0.05 : -0.05;
+                message = displays.resizeFrame(m, dir, d) ? "Frame resized" : "Error: that edge cannot move";
+                keepOpen = true;
+            }
             case "favcia" -> {
                 List<Integer> ft = displays.tabs.get(Math.max(0, menuMon));
                 g5.setFavorite(menuTab < ft.size() ? ft.get(menuTab) : -1);
@@ -4556,11 +4598,12 @@ public final class DeskEngine {
     }
 
     /** Patch, type, label, parts, preheat and patch attributes of a channel back to default. */
-    private void resetChannelPatch(int ch) {
+    void resetChannelPatch(int ch) {
         patch[ch] = 0;
         type[ch] = 0;
         labels.remove("CHAN " + (ch + 1));
         chParts.remove(ch);
+        g5b.resetChannel(ch);
         preheat[ch] = 0;
         proportion[ch] = 100;
         curve[ch] = 0;
@@ -5324,7 +5367,7 @@ public final class DeskEngine {
     }
 
     /** The cell an object covers: the cells its size takes in (anchor, width, height). */
-    private boolean msFree(int cell, int w, int h, int ignore) {
+    boolean msFree(int cell, int w, int h, int ignore) {
         if (cell < 0 || cell % DeskLayout.SHEET_COLS + w > DeskLayout.SHEET_COLS || cell + (h - 1) * DeskLayout.SHEET_COLS >= DeskLayout.SHEET_CELLS) {
             return false;
         }
@@ -5343,8 +5386,8 @@ public final class DeskEngine {
     public int msAnchorOf(int cell, int ignore) {
         for (var en : msObj.entrySet()) {
             int a = en.getKey();
-            if (a == ignore) {
-                continue;
+            if (a == ignore || isDeco(en.getValue())) {
+                continue; // lines and boxes lie behind the objects: they never block a cell
             }
             int[] st = msStyle.get(a);
             int w = st == null ? 1 : st[0], h = st == null ? 1 : st[1];
@@ -5354,6 +5397,29 @@ public final class DeskEngine {
             }
         }
         return -1;
+    }
+
+    /** A line or a box: drawn behind the other objects of the sheet, not tapped in Live. */
+    public static boolean isDeco(String obj) {
+        return obj.startsWith("LINE ") || obj.startsWith("BOX ");
+    }
+
+    /** The anchor of the line or box that covers a cell (the last one drawn), -1 none. */
+    public int msDecoAt(int cell) {
+        int hit = -1;
+        for (var en : msObj.entrySet()) {
+            if (!isDeco(en.getValue())) {
+                continue;
+            }
+            int a = en.getKey();
+            int[] st = msStyle.get(a);
+            int w = st == null ? 1 : st[0], h = st == null ? 1 : st[1];
+            int dx = cell % DeskLayout.SHEET_COLS - a % DeskLayout.SHEET_COLS, dy = cell / DeskLayout.SHEET_COLS - a / DeskLayout.SHEET_COLS;
+            if (dx >= 0 && dx < w && dy >= 0 && dy < h) {
+                hit = a;
+            }
+        }
+        return hit;
     }
 
     private int[] msStyleOf(int cell) {
@@ -5410,7 +5476,9 @@ public final class DeskEngine {
                     throw new IllegalArgumentException("Obj Size w / h");
                 }
                 int ww = (int) number(v.subList(0, sl), 0), hh = (int) number(v.subList(sl + 1, v.size()), 0);
-                if (ww < 1 || ww > 6 || hh < 1 || hh > 6 || !msFree(msPick, ww, hh, msPick)) {
+                boolean fits = isDeco(msObj.get(msPick)) ? msPick % DeskLayout.SHEET_COLS + ww <= DeskLayout.SHEET_COLS && msPick + (hh - 1) * DeskLayout.SHEET_COLS < DeskLayout.SHEET_CELLS
+                        : msFree(msPick, ww, hh, msPick); // a line or a box lies behind the objects: it only has to stay on the sheet
+                if (ww < 1 || ww > 6 || hh < 1 || hh > 6 || !fits) {
                     throw new IllegalArgumentException("no room for " + ww + " / " + hh + " there");
                 }
                 st[0] = ww;
@@ -5438,6 +5506,66 @@ public final class DeskEngine {
                     message = msName(msObj.get(msPick)) + ": color " + x;
                 }
             }
+            return true;
+        }
+        if (w.equals("MSARRAY") || w.equals("MSALIGN")) {
+            if (!layoutEdit || !displays.showing(Displays.SHEET)) {
+                throw new IllegalArgumentException("Array and Align work in the Magic Sheet editor (tap the title for edit mode)");
+            }
+            if (msPick < 0 || !msObj.containsKey(msPick)) {
+                throw new IllegalArgumentException("tap an object to pick it up first");
+            }
+            int cols = DeskLayout.SHEET_COLS;
+            if (w.equals("MSALIGN")) {
+                int how = t.size() == 2 && isNumber(t.get(1)) ? (int) number(t, 1) : 0;
+                if (how < 1 || how > 2) {
+                    throw new IllegalArgumentException("Align 1 (row) or Align 2 (column)");
+                }
+                int first = msObj.firstKey();
+                if (first == msPick) {
+                    throw new IllegalArgumentException("it is the first object: nothing to align to");
+                }
+                int to = how == 1 ? first / cols * cols + msPick % cols : msPick / cols * cols + first % cols;
+                int[] st = msStyle.get(msPick);
+                if (!msFree(to, st == null ? 1 : st[0], st == null ? 1 : st[1], msPick) || msObj.containsKey(to)) {
+                    throw new IllegalArgumentException("no room there");
+                }
+                msObj.put(to, msObj.remove(msPick));
+                g5b.sheet.moved(msPick, to);
+                if (st != null) {
+                    msStyle.put(to, msStyle.remove(msPick));
+                }
+                message = "Aligned to the " + (how == 1 ? "row" : "column") + " of the first object";
+                msPick = to;
+                return true;
+            }
+            int nx = t.size() >= 2 && isNumber(t.get(1)) ? (int) number(t, 1) : 0, ny = 1;
+            int sl = t.indexOf("SLASH");
+            if (sl > 0 && sl + 1 < t.size() && isNumber(t.get(sl + 1))) {
+                ny = (int) number(t, sl + 1);
+            }
+            if (nx < 1 || nx > 15 || ny < 1 || ny > 15) {
+                throw new IllegalArgumentException("Array 4 or Array 4 / 3");
+            }
+            int[] st = msStyle.get(msPick);
+            int sw = st == null ? 1 : st[0], sh = st == null ? 1 : st[1], made = 0;
+            String obj = msObj.get(msPick);
+            for (int j = 0; j < ny; j++) {
+                for (int i = 0; i < nx; i++) {
+                    if (i == 0 && j == 0) {
+                        continue;
+                    }
+                    int c = msPick + i * sw + j * sh * cols;
+                    if (c / cols == (msPick + j * sh * cols) / cols && c % cols >= msPick % cols && !msObj.containsKey(c) && msFree(c, sw, sh, -1)) {
+                        msObj.put(c, obj);
+                        if (st != null) {
+                            msStyle.put(c, st.clone());
+                        }
+                        made++;
+                    }
+                }
+            }
+            message = "Array: " + made + " cop" + (made == 1 ? "y" : "ies") + " of " + msName(obj);
             return true;
         }
         if (w.equals("QLAYOUT") && t.size() == 1) {
@@ -5492,6 +5620,8 @@ public final class DeskEngine {
         int cover = msAnchorOf(cell, -1);
         if (cover >= 0) {
             cell = cover; // a tap anywhere on a big object is a tap on the object
+        } else if ((tokens.isEmpty() || tokens.equals(List.of("DELETE")) || tokens.equals(List.of("DEL"))) && msPick < 0 && selection.length == 0 && msDecoAt(cell) >= 0) {
+            cell = msDecoAt(cell); // a line or a box is picked up by any of its cells
         }
         String obj = msObj.get(cell);
         List<String> t = new ArrayList<>(tokens);
@@ -5500,6 +5630,7 @@ public final class DeskEngine {
             message = obj == null ? "Nothing to delete there" : "Deleted " + msName(obj);
             msObj.remove(cell);
             msStyle.remove(cell);
+            g5b.sheet.forget(cell);
             return;
         }
         if (t.size() == 1 && t.get(0).equals("LABEL")) {
@@ -5539,6 +5670,19 @@ public final class DeskEngine {
             return;
         }
         String placed = null;
+        if (t.size() == 1 && (t.get(0).equals("MSLINE") || t.get(0).equals("MSBOX"))) {
+            // a line (three cells long) or a box (two by two) behind the other objects; one cell if the sheet ends there
+            boolean line = t.get(0).equals("MSLINE");
+            int w = line ? 3 : 2, h = line ? 1 : 2;
+            if (cell % DeskLayout.SHEET_COLS + w > DeskLayout.SHEET_COLS || cell + (h - 1) * DeskLayout.SHEET_COLS >= DeskLayout.SHEET_CELLS) {
+                w = h = 1;
+            }
+            tokens.clear();
+            msObj.put(cell, line ? "LINE 1" : "BOX 1");
+            msStyle.put(cell, new int[] {w, h, 0, 2, 0});
+            message = (line ? "Line" : "Box") + " placed: Obj Size changes it";
+            return;
+        }
         if (t.size() == 2 && t.get(0).equals("MSBTN")) {
             placed = "KEY " + t.get(1);
         } else if (t.size() == 2 && t.get(0).equals("MSSOFT") && isNumber(t.get(1)) && number(t, 1) >= 1 && number(t, 1) <= 6) {
@@ -5584,6 +5728,7 @@ public final class DeskEngine {
             if (st != null) {
                 msStyle.put(cell, msStyle.remove(msPick));
             }
+            g5b.sheet.moved(msPick, cell);
             message = "Moved " + msName(msObj.get(cell));
             msPick = -1;
             return;
@@ -5604,7 +5749,7 @@ public final class DeskEngine {
      * Go To Cue, bump the sub, run the effect). */
     public void msTap(int cell) {
         String obj = msObj.get(cell);
-        if (obj == null || obj.startsWith("TEXT ")) {
+        if (obj == null || obj.startsWith("TEXT ") || isDeco(obj)) {
             return;
         }
         String[] k = obj.split(" ", 2);
@@ -5689,6 +5834,9 @@ public final class DeskEngine {
     public String msName(String obj) {
         if (obj.startsWith("TEXT ")) {
             return obj.substring(5);
+        }
+        if (isDeco(obj)) {
+            return obj.startsWith("LINE ") ? "Line" : "Box";
         }
         if (obj.startsWith("CMD ")) {
             return "Cmd " + obj.substring(4);
@@ -6807,10 +6955,10 @@ public final class DeskEngine {
         if (patch[ch] < 1) {
             return new int[0];
         }
-        int a0 = patch[ch], a1 = a0 + fixtureOwn(ch).slots().length;
+        int a0 = patch[ch], a1 = a0 + g5b.footprint(ch);
         List<Integer> r = new ArrayList<>();
         for (int i = 0; i < CHANNELS; i++) {
-            if (i != ch && patch[i] >= 1 && patch[i] < a1 && patch[i] + fixtureOwn(i).slots().length > a0) {
+            if (i != ch && patch[i] >= 1 && patch[i] < a1 && patch[i] + g5b.footprint(i) > a0) {
                 r.add(i);
             }
         }
@@ -6850,7 +6998,7 @@ public final class DeskEngine {
             if (addr < 1 || a > UNIVERSES * 512) {
                 continue;
             }
-            float inten = Math.min(100F, output(ch) * proportion[ch] / 100F);
+            float inten = Math.min(100F, (g5b.curCell > 0 && !g5b.mastered(ch, g5b.curCell) ? 100 : output(ch)) * proportion[ch] / 100F * (g5b.curCell > 0 ? g5b.cellInt(ch, g5b.curCell) / 100F : 1));
             float lvl = blackout && !gmExempt[ch] ? 0 : curveOut(curve[ch], inten) * (gmExempt[ch] || subGmExempt(ch) || g4.listExcl(ch, Gap4.L_XGM) ? 100 : grandMaster) / 100F;
             if (!ft.has(STROBE) && !strobeOpen(ch)) {
                 lvl = 0; // no shutter channel on the fixture: the strobe chops its intensity
@@ -6869,7 +7017,7 @@ public final class DeskEngine {
                 pct = lvl;
             } else if (!ft.has(INT) && category(q0) == 1) {
                 // no dimmer channel: the colour is scaled by the channel's intensity (virtual intensity)
-                pct = paramLive(ch, q0) * lvl / 100F;
+                pct = (g5b.curCell > 0 ? g5b.cellParam(ch, g5b.curCell, q0) : paramLive(ch, q0)) * lvl / 100F;
             } else if (q0 == FOCUS && !ft.has(IRIS)) {
                 // no iris channel: closing the iris narrows the beam
                 pct = paramLive(ch, FOCUS) * (0.15F + 0.85F * paramLive(ch, IRIS) / 100F);
@@ -6878,7 +7026,7 @@ public final class DeskEngine {
                 if (swapPT[ch] && (src == PAN || src == TILT)) {
                     src = src == PAN ? TILT : PAN; // Swap P/T: the pan slot carries tilt and the other way round
                 }
-                float pv = paramLive(ch, src);
+                float pv = g5b.curCell > 0 ? g5b.cellParam(ch, g5b.curCell, src) : paramLive(ch, src);
                 if (q0 == PAN && invertPan[ch] || q0 == TILT && invertTilt[ch]) {
                     pv = 100 - pv;
                 }
@@ -6929,6 +7077,15 @@ public final class DeskEngine {
     public byte[] dmxAll() {
         byte[] out = new byte[UNIVERSES * 512];
         for (int ch = 0; ch < CHANNELS; ch++) {
+            if (g5b.cells[ch] > 0) {
+                // multicell: every cell has the type's slots at its own address, the master's intensity over all of them
+                for (int k = 1; k <= g5b.cells[ch]; k++) {
+                    g5b.curCell = k;
+                    writeSlots(out, ch, fixtureOwn(ch), g5b.cellAddr(ch, k));
+                }
+                g5b.curCell = 0;
+                continue;
+            }
             writeSlots(out, ch, fixtureOwn(ch), patch[ch]);
         }
         chParts.forEach((ch, ps) -> ps.values().forEach(v -> writeSlots(out, ch, LIBRARY.get(v[0]), v[1])));
@@ -6958,6 +7115,7 @@ public final class DeskEngine {
 
     /** Clears manual parameter values (all channels, or those in {@code chans}). */
     void releaseParams(int[] chans) {
+        g5b.releaseCells(chans);
         for (int ch = 0; ch < CHANNELS; ch++) {
             if ((chans == null || contains(chans, ch)) && !captured[ch]) {
                 for (int q = 0; q < NP; q++) {
@@ -7077,6 +7235,9 @@ public final class DeskEngine {
                 }
             }
             message = "Blind: " + blindTitle() + " " + (q == INT ? "Intensity" : PARAMS[q]) + " " + v + "%";
+            return;
+        }
+        if (g5b.setParamCells(q, v)) {
             return;
         }
         for (int ch : selection) {
@@ -9154,7 +9315,7 @@ public final class DeskEngine {
                 default -> k;
             };
         }
-        if (g3.key(k) || g4.key(k) || g5.key(k) || gap2Key(k)) {
+        if (g3.key(k) || g4.key(k) || g5.key(k) || g5b.key(k) || gap2Key(k)) {
             return;
         }
         if (tempLoad >= 0) {
@@ -10214,6 +10375,9 @@ public final class DeskEngine {
             }
             int[] g = groups.get(groupEdit);
             message = "Group " + tname(groupEdit) + (g == null ? ": new, type channels" : ": " + g.length + " ch");
+            if (g != null) {
+                g5b.restoreGroupCells(groupEdit); // a group recorded with cells brings them back, as in Live
+            }
             return true;
         }
         if (groupEdit < 0) {
@@ -10698,7 +10862,7 @@ public final class DeskEngine {
             int copy = Math.max(t.indexOf("COPY"), t.indexOf("MOVE"));
             int park = t.indexOf("PARK"), recall = t.indexOf("RECALL");
             int remdim = t.indexOf("REMDIM");
-            if (g5.command(t)) {
+            if (g5.command(t) || g5b.command(t)) {
                 // a Gap5 command: fans of references and times, universes, Copy To with the show, Stop All, faders, Rate, events
             } else if (t.contains("FOCUSPT") && focusPointCommand(t)) {
                 // a Focus Point command
@@ -13282,7 +13446,7 @@ public final class DeskEngine {
         if (!tt.isEmpty() && tt.get(0).equals("GROUP")) {
             int g = tnum(tt, 1);
             // [Record] [Group] n with no channels: every channel not at its default; Record Only: the manual ones
-            int[] chs = recChans != null ? recChans : only ? manualChans() : nonDefault(ALL_PARAMS);
+            int[] chs = recChans != null ? recChans : g5b.activeCellChans().length > 0 ? g5b.activeCellChans() : only ? manualChans() : nonDefault(ALL_PARAMS);
             if (chs.length == 0) {
                 throw new IllegalArgumentException("no channels to record");
             }
@@ -13292,6 +13456,7 @@ public final class DeskEngine {
                 return;
             }
             groups.put(g, chs.clone());
+            g5b.recordGroupCells(g);
             int[] subs = elemsFor(chs);
             if (subs != null) {
                 groupSubs.put(g, subs.clone());
@@ -14144,6 +14309,7 @@ public final class DeskEngine {
             c.btime = beamTime;
         }
         boolean cueOnly = attributes(c, attrs);
+        g5b.recordCue(c);
         boolean intOnly = update && intCueOnly && !cueOnly; // Setup > Record Defaults > Intensity Cue Only: intensity updates never track
         // manual effects running on stage are recorded into the cue (Eos records effects into cues)
         Integer prev = cues.lowerKey(key), next = cues.higherKey(key);
@@ -14942,6 +15108,7 @@ public final class DeskEngine {
         g3.save(tag);
         g4.save(tag);
         g5.save(tag);
+        g5b.save(tag);
         tag.putInt("recFilter", recFilter);
         tag.putBoolean("emgEarliest", emergencyEarliest);
         tag.putInt("psdFormat", psdFormat);
@@ -15143,6 +15310,7 @@ public final class DeskEngine {
                 c.putBoolean("iblock", q.iblock);
                 c.putByteArray("iblockCh", bits(q.iblockCh));
                 c.putIntArray("eosAttr2", new int[] {q.fdelay, q.cdelay, q.bdelay, q.execMacro});
+                g5b.saveCue(c, q);
                 c.putIntArray("eosAttr3", new int[] {q.manualTime ? 1 : 0, q.timeDis ? 1 : 0, q.sceneEnd ? 1 : 0, q.execList, q.execCue, q.execSnap});
                 if (!q.xtrig.isEmpty()) {
                     c.putIntArray("xtrig", q.xtrig.stream().flatMapToInt(x -> java.util.stream.IntStream.of(x)).toArray());
@@ -15554,6 +15722,7 @@ public final class DeskEngine {
         g3.loaded();
         g4.load(tag);
         g5.load(tag);
+        g5b.load(tag);
         int[] st = tag.getIntArray("setupTimes");
         if (st.length == 4) {
             cueTime = st[0];
@@ -15907,6 +16076,7 @@ public final class DeskEngine {
                             cue.chPath.put(cpl[ci2], cpl[ci2 + 1]);
                         }
                     }
+                    g5b.loadCue(c, cue);
                     cue.label = c.getString("label");
                     byte[] pb = c.getByteArray("part");
                     System.arraycopy(pb, 0, cue.part, 0, Math.min(pb.length, CHANNELS));

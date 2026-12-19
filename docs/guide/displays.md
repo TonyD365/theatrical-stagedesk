@@ -117,7 +117,7 @@ The browser is tab 0. It has three columns of entries. Each entry is a coloured 
 
 | Left column | Middle column | `Controls` column |
 | --- | --- | --- |
-| 3D View [38] | Groups [17] | About [29] |
+| Augment3d [38] | Groups [17] | About [29] |
 | Beam Palettes [25] | Intensity Palettes [22] | Color Picker [27] |
 | Channels (Table) [1] | Macros [18] | Command History [30] |
 | Channels In Use [32] | Layout Sheet [3] | Direct Selects [4] |
@@ -158,7 +158,7 @@ section below says.
 
 ![Fader status bar: faders 2 and 10 not matched](../images/wiki/doc-fsb-match.jpg)
 
-**Mouse on the monitors (as on Eos):** left click on a monitor clicks the screen whatever is in your hand (it never breaks the desk); right click elsewhere presses like left click. **Tab tools menu** (as Eos): the gear left of the tabs, or right-click / double-click a tab, opens it above the tab: Close Tab and Replace Tab (grey for Tab 1 Live and Tab 2 PSD, which cannot be closed), Close All Tabs But This, Close All Tabs, Reset Columns (grey: columns here have fixed widths), Lock Frame (new tabs no longer open on this monitor unless picked in the browser), Open New Tabs In This Frame, Zoom Out / Zoom In (Live: 30, 25, 20, 15 or 10 tiles a row). On the Live tab the last row ("Live Summary >") opens the Live / Blind configuration: Suppress Target Status Bar, MC Line Wrap, Suppress Target Labels, Show Reference Labels, Group Channels By 5, High Contrast, the 100 Channel Display Mode (off, 5x20, 4x25), Reset to Default, Set Current as Default, Reset to Eos Default. A click outside closes it. **Shift + right click** on a monitor opens the screen view: the camera moves square in front of both monitors and the mouse pointer is free; left / right click and the wheel work on the screens; **Esc** leaves it. To break the desk, left-click its deck (keys, faders): the first click shows a warning, a second within one second breaks it.
+**Mouse on the monitors (as on Eos):** left click on a monitor clicks the screen whatever is in your hand (it never breaks the desk); right click elsewhere presses like left click. **Tab tools menu** (as Eos): the gear left of the tabs, or right-click / double-click a tab, opens it above the tab: Close Tab and Replace Tab (grey for Tab 1 Live and Tab 2 PSD, which cannot be closed), Close All Tabs But This, Close All Tabs, Reset Columns (grey: columns here have fixed widths), Lock Frame (new tabs no longer open on this monitor unless picked in the browser), Open New Tabs In This Frame, Zoom Out / Zoom In (Live: 30, 25, 20, 15 or 10 tiles a row). On the Live tab the last row ("Live Summary >") opens the Live / Blind configuration: Suppress Target Status Bar, MC Line Wrap, Suppress Target Labels, Show Reference Labels, Group Channels By 5, High Contrast, the 100 Channel Display Mode (off, 5x20, 4x25), Reset to Default, Set Current as Default, Reset to Eos Default. A click outside closes it. **Frames.** The tab tools menu has `Frames: ...`; each press steps through 1 Frame, 2 Columns, 2 Rows, 4 Frames, 3 Columns, 1 + 2 Frames, 9 Frames and 16 Frames. Each frame has its own tabs and its own active tab: the tab bar of the monitor shows the tabs of the frame in focus (gold border), and a tap in another frame puts that frame in focus. A new frame shows the Displays browser. Each frame lays its tab out at the frame's real size (as Eos does): lists and sheets show as many rows as fit, text keeps its normal size, and what is too wide for a narrow frame is cut at its edge. Taps work in every frame (a tap in another frame puts it in focus). **Lock Frame** belongs to the frame in focus (it keeps its tabs); **Open New Tabs In This Frame** sends displays opened by keys and commands to that frame, even if another one has focus. Joining frames keeps their tabs in the first frame. Frames are saved with the show. A monitor has up to 16 frames. The menu step `Frames: ...` cycles 1 Frame, 2 Columns, 2 Rows, 4 Frames, 3 Columns, 1 + 2 Frames, 9 Frames and 16 Frames; `Split Frame: Columns / Rows` halves the frame in focus, `Merge Frame` joins it with the neighbour that shares a whole edge with it (the tabs of both stay), and `Left / Right / Top / Bottom Edge In / Out` move an edge of the frame in focus by a twentieth of the screen (every frame on that edge moves with it). The layout is then "own" and is saved with the show. **Shift + right click** on a monitor opens the screen view: the camera moves square in front of both monitors and the mouse pointer is free; left / right click and the wheel work on the screens; **Esc** leaves it. To break the desk, left-click its deck (keys, faders): the first click shows a warning, a second within one second breaks it.
 
 **Blind (as Eos):** `Blind` opens the selected cue (else the active one) as the Blind target; the top bar and command line turn blue and nothing reaches the stage. `Cue 3 Enter`, `CP 4 Enter` (any palette or preset) or `Sub 2 Enter` open another target; `Next` / `Last` on an empty line step through targets of the same kind. Levels, `At + n`, `At Enter` (remove the data), palette references, ML Controls and the encoders all edit the target. Values show in the target's colours (a cue: moves blue / green, tracked magenta, blocked white). `Format` in Blind adds the spreadsheet: one row per cue, the channels across. `Data` latches the values behind palette references ("Data Latched"). `About` with a channel selected opens About Channel on monitor 2 (type, address, level, where it comes from, every parameter). Live tiles also show `R` (a manual value over the cue's palette reference), `I` (held down by an inhibitive sub), `s` (shielded: held by an Exclusive sub that is up), `c` (a color path, red by hand / blue in the cue), `t` / `A` / `M` (discrete time, assert, mark) and values still fading in a lighter shade.
 
@@ -262,6 +262,10 @@ Quick Access: see [Quick Access](#quick-access).
 **Objects (K2).** In edit mode type the target on the command line and tap a cell: `Group 5`, `CP 3`, `IP`/`FP`/`BP n`, `Preset 2`, `Macro 1`, `Cue 4`, `Sub 2`, `Effect 1`, `Snapshot 2`, `Magic Sheet 3`, `Fader 4` (the bump button of that fader), `Pixel Map 1` (opens the Pixel Preview), `Button <key>` (any console key, for example `Button Home`), `Softkey 1`-`6` (the n-th softkey of the page in force) and `Command` (tap the cell, type the words of the keys on the keyboard and Enter; `@` is At). `Label` and a cell makes a text. A tap on an object in Live does what its key does (a group selects, a palette applies, a snapshot recalls, a Magic Sheet button opens that sheet, a command types its words). Tap an object in edit mode to pick it up, then an empty cell to move it; `Delete` and a cell removes it. A picked-up object takes `Obj Size w / h` (1 to 6 cells across and down; the cells it covers are all taps on it, and it refuses a size that does not fit), `Obj Shape` (0 rectangle, 1 tab, 2 inset), `Obj Font` (1 small, 2 normal, 3 large text) and `Obj Color` (0 the kind's own colour, 1-8 red, orange, yellow, green, cyan, blue, magenta, white).
 
 **Editor (K3).** `Quick Layout Enter` puts every group, palette, preset, macro, snapshot and sub that has content into the free cells, in order; `Quick Target Group 1 Thru 5` and a tap on a cell lays those targets out in a row from that cell. Objects always sit on the cell grid (snap is always on); the wheel pans the sheet. The tab tools menu has Zoom, which scales the cells (columns beyond the view are panned with the arrows).
+
+**Layout tools (batch 5b).** Edit mode has a fourth softkey page: `Line` (a line of three cells; wider than tall it runs across, taller than wide it runs down) and `Box` (an empty frame, two by two) lie behind the other objects, so targets can sit inside a box or on a line; any cell of one picks it up, `Obj Size` and `Obj Color` change it, and Live does not tap them. `Array 4 Enter` copies the picked-up object four times to the right, `Array 4 / 3 Enter` makes a grid of four across and three down, each a size apart (copies that do not fit are left out). `Align 1 Enter` moves the picked-up object into the row of the first object on the sheet, `Align 2` into its column. Channel objects, text, sizes, shapes, fonts and colours work as before; everything is saved with the show. **Free positions, groups, background.** `Obj Position 3 . 5 / 2 . 2 Enter` (page 5) puts the picked-up object, or the selected channels, anywhere on the sheet: x across and y down in cells from the top left, in tenths; `Obj Position` alone puts it on the nearest cell again, and tapping a cell moves it back to the grid. `Obj Group 2 Enter` puts the picked-up object into object group 2: objects of one group move together (by `Obj Position` or by tapping a cell). `Obj Group 0` takes it out. `Background Enter` lists the `.png` pictures in `config/stagedesk/magicsheets` (in the game folder, on the server and on the player's computer); `Background 2 Enter` draws the second one behind the objects of the current sheet (fitted to the sheet's width, drawn as a real picture at full resolution and in true colours); `Background 0` takes it away. The sheet keeps the picture's name with the show.
+
+![Magic Sheet in edit mode](../images/wiki/doc-ms-edit.jpg)
 
 **Open from:** the Magic Sheet List (tab 14); `Tab 3 Enter`.
 
@@ -510,7 +514,7 @@ Aim at the list to see `List (scroll to move)`.
 
 **Columns:** `Group` (number and its label), `Chans` (how many) and `Channels` (the list in order).
 
-**Tap:** a row runs `Group n Enter`, which selects the group's channels.
+**Tap:** a row (or a Direct Selects group button) runs `Group n Enter`, which selects the group's channels and the cells it was recorded with.
 
 **Subgroups (G2).** Parentheses (softkeys `(` and `)`, on the last Group List softkey page and the last Live page) make a subgroup: `1 + ( 2 Thru 4 ) + 5 Record Group 3 Enter` records the group with channels 2-4 as one element. The Group List writes it `1, (2 3 4), 5`. An effect started on that group (`Group 3 Enter`, `Effect 1 Enter`) treats each element as one channel for its steps, grouping, cascade and chart rows: the three channels of the subgroup move together. Copy To / Move To carry the subgroups. Not in this version: Next / Last, Reverse and Reorder do not step by element.
 
@@ -734,15 +738,26 @@ Both show the same table for the 80 submasters, with different titles (`Fader Li
 cell and shows its value; a slot at 0 is a dot, except that every eighth slot in a row shows its address number instead.
 Nothing to tap.
 
-## 3D View (Tab 38)
+## Augment3d (Tab 38)
 
-![3D View, tab 38](../images/wiki/doc-tab38.jpg)
+![Augment3d, tab 38](../images/wiki/doc-a3d.jpg)
 
-**Title:** `3D View (plan)`. A plan view of the fixtures on the desk's universe around the desk (drawn as a bar
-in the middle). Each is a small square lit with its output colour and labelled with its channel number
-(`?` if it has none). With no fixtures: `No fixtures on this universe`. Nothing to tap.
+**Title:** `Augment3d`. A 3D view of the rig seen from a camera that orbits the stage, drawn on the monitor. Fixtures sit where the world has them (read from the Minecraft blocks that take the desk's universe, relative to the desk) unless a place was set in Patch Augment3d (below). Each is a square lit with its output colour and labelled with its channel number; a dotted beam runs from it to the floor, where a small mark shows where it lands. The floor is a dot grid (every two blocks) with the desk as a grey bar; players are orange squares with their name and Focus Points green crosshairs. With no fixtures: `No fixtures on this universe`.
 
-Players show as orange squares with their name, and Focus Points as green crosshairs labelled `FPn` (see Focus Points and Trackables below).
+| Control | Does |
+| --- | --- |
+| `<` `>` | orbit the camera left and right (15 degrees) |
+| `^` `v` | look down more / level (10 degrees) |
+| `+` `-` | zoom in / out |
+| `Reset` | the first view |
+| tap a fixture | selects its channel (a second tap takes it out of the selection) |
+| tap or drag on the floor | the selected moving lights turn to look at that place (pan and tilt set in the programmer) |
+
+With **Staging Mode** on, the aim is staged, not live: the staged beams show in orange and a floor mark shows where they would land; `Copy To Enter` commits them as usual. A light that cannot reach the place (its pan or tilt range ends first) stays where it is. Click and hold on the floor to drag.
+
+Not here, and why: scenic models, MVR / GDTF import, tethering and view modes of the real Eos Augment3d need a 3D engine; the Minecraft world is the scene. Orientation is complete: aiming turns the floor point into pan and tilt through the fixture's Yaw, Pitch (positive leans the front down) and Roll, and the 3D drawing shows a leaning fixture with a blue tick along its up axis and its beam through the same angles.
+
+**Patch Augment3d.** In the Patch tab the button at the top right (`Augment3d` / `Patch`) switches to the Augment3d sub-tab: for every channel `X`, `Y`, `Z` (blocks from the desk, `*` marks a value set by hand) and `Yaw`, `Pitch`, `Roll` (degrees). Edit with the command line: `5 Position 2 / 6 / Minus 3 Enter` (several channels: `1 Thru 8 Position ...`), `5 Orientation 90 / 0 / 0 Enter`; `Position` or `Orientation` alone goes back to the world's values. Places are kept with the show.
 
 
 ## Focus Points (Tab 43) and Trackables (Tab 44)

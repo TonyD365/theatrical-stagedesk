@@ -222,6 +222,7 @@ public final class SelfTest {
             EngineTests12.run();
             EngineTests13.run();
             EngineTests14.run();
+            EngineTests15.run();
             log(FAILS.isEmpty() ? "PASS" : "FAIL {}", FAILS);
             if (Boolean.getBoolean("stagedesk.docshots")) {
                 stage = 3;
@@ -498,6 +499,8 @@ public final class SelfTest {
             {"blind-sheet", "1", "FORMAT FORMAT"},
             {"about-ch", "2", "LIVE CHAN 7 1 ABOUT"},
             {"magic-sheet", "1", "CLR"},
+            {"magic-sheet-bg", "1", "CLR"},
+            {"frames-split", "1", "CLR"},
             {"pal-opts", "1", "CLR"},
             {"ds-gold", "1", "CLR"},
             {"about-target", "2", "CLR"},
@@ -538,7 +541,8 @@ public final class SelfTest {
             {"history-redo", "2", "CLR"},
             {"color-spaces", "2", "CLR"},
             {"ml-fold", "2", "CLR"},
-            {"output-side", "2", "CLR"}, {"gel-picker", "2", "CLR"}, {"cue-partition", "2", "CLR"}};
+            {"output-side", "2", "CLR"}, {"gel-picker", "2", "CLR"}, {"cue-partition", "2", "CLR"},
+            {"a3d", "1", "CLR"}, {"ms-edit", "1", "CLR"}};
         if (j >= 0 && j < clShots.length) {
             String[] c = clShots[j];
             if (at == 0) {
@@ -661,6 +665,59 @@ public final class SelfTest {
                         en.displays.open(0, dev.tonyd365.stagedesk.desk.Displays.SHEET);
                         en.displays.scroll[0] = 31;
                         keys(d, "GROUP 1 ENTER");
+                        faceMonitor(server);
+                    }
+                    if (c[0].equals("magic-sheet-bg")) {
+                        // a floor plan picture (full colour, fine lines) as the sheet's background
+                        var en = d.engine;
+                        en.aboutCh = -1;
+                        try {
+                            java.nio.file.Path dir = dev.tonyd365.stagedesk.desk.SheetFree.picDir();
+                            java.nio.file.Files.createDirectories(dir);
+                            int w = 1200, h = 700;
+                            try (var img = new com.mojang.blaze3d.platform.NativeImage(w, h, false)) {
+                                for (int y = 0; y < h; y++) {
+                                    for (int x = 0; x < w; x++) {
+                                        int r = 40 + x * 180 / w, g = 70 + y * 120 / h, b = 200 - x * 120 / w;
+                                        boolean line = x % 100 < 3 || y % 100 < 3 || Math.abs(x - y * 1200 / 700) < 3;
+                                        boolean stage = x > 350 && x < 850 && y > 60 && y < 220;
+                                        if (stage) {
+                                            r = 220;
+                                            g = 160;
+                                            b = 40;
+                                        }
+                                        if (line) {
+                                            r = g = b = 250;
+                                        }
+                                        img.setPixelRGBA(x, y, 0xFF000000 | b << 16 | g << 8 | r);
+                                    }
+                                }
+                                img.writeToFile(dir.resolve("plan.png"));
+                            }
+                        } catch (java.io.IOException x) {
+                            log("docshot plan picture: {}", x.toString());
+                        }
+                        int base = dev.tonyd365.stagedesk.desk.DeskLayout.LAYOUT_CELLS + 15;
+                        en.msObj.put(base + 16, "GROUP 1");
+                        en.msObj.put(base + 18, "CP 1");
+                        en.msObj.put(base + 22, "TEXT Front of house");
+                        en.displays.open(0, dev.tonyd365.stagedesk.desk.Displays.SHEET);
+                        en.displays.scroll[0] = 0;
+                        keys(d, "MSBG 1 ENTER");
+                        faceMonitor(server);
+                    }
+                    if (c[0].equals("frames-split")) {
+                        var en = d.engine;
+                        en.aboutCh = -1;
+                        var ds = en.displays;
+                        ds.setLayout(0, 3);
+                        ds.focusFrame(0, 1);
+                        ds.open(0, dev.tonyd365.stagedesk.desk.Displays.SHEET);
+                        ds.focusFrame(0, 2);
+                        ds.open(0, dev.tonyd365.stagedesk.desk.Displays.GROUPS);
+                        ds.focusFrame(0, 3);
+                        ds.open(0, dev.tonyd365.stagedesk.desk.Displays.PATCH);
+                        ds.focusFrame(0, 0);
                         faceMonitor(server);
                     }
                     if (c[0].startsWith("patch-")) {
@@ -892,6 +949,81 @@ public final class SelfTest {
                         en.mlStart = 0;
                         en.displays.open(1, dev.tonyd365.stagedesk.desk.Displays.MLCTRL);
                         faceMonitor2(server);
+                    }
+                    if (c[0].equals("a3d")) {
+                        // Augment3d: a front truss of spots and LEDs aimed at two places of the floor, one place staged
+                        var en = d.engine;
+                        var lib = dev.tonyd365.stagedesk.desk.DeskEngine.LIBRARY.stream().map(dev.tonyd365.stagedesk.desk.DeskEngine.FixtureType::name).toList();
+                        en.selection = new int[0];
+                        for (int k = 0; k < 8; k++) {
+                            int ch = 100 + k;
+                            en.type[ch] = lib.indexOf(k < 5 ? "Spot 14ch" : "LED Fresnel");
+                            en.g5b.setWorld(ch, -7 + k * 2, 6, -6 + (k % 2) * 2, 0);
+                        }
+                        en.selection = new int[] {100, 101, 102, 103, 104, 105, 106, 107};
+                        en.setParam(dev.tonyd365.stagedesk.desk.DeskEngine.INT, 80);
+                        en.selection = new int[] {100, 101, 102};
+                        en.g5b.aimFloor(-3, 4);
+                        en.selection = new int[] {103, 104};
+                        en.g5b.aimFloor(5, 6);
+                        en.selection = new int[] {102, 103};
+                        en.g5b.camera(1);
+                        en.displays.open(0, dev.tonyd365.stagedesk.desk.Displays.VIEW3D);
+                        faceMonitor(server);
+                    }
+                    if (c[0].equals("ms-edit")) {
+                        // the Magic Sheet in edit mode: a box with targets inside it, a line, text and channels, the line picked up
+                        var en = d.engine;
+                        en.aboutCh = -1;
+                        en.msObj.clear();
+                        en.msStyle.clear();
+                        int base = dev.tonyd365.stagedesk.desk.DeskLayout.LAYOUT_CELLS + 15 * 1;
+                        en.msObj.put(base - 15 + 3, "TEXT Front of house");
+                        en.msObj.put(base + 15, "BOX 1");
+                        en.msStyle.put(base + 15, new int[] {6, 3, 0, 2, 0});
+                        en.msObj.put(base + 16, "GROUP 1");
+                        en.msObj.put(base + 17, "GROUP 2");
+                        en.msObj.put(base + 18, "CP 1");
+                        en.msObj.put(base + 31, "MACRO 1");
+                        en.msObj.put(base + 32, "CUE 1");
+                        en.msObj.put(base + 60, "LINE 1");
+                        en.msStyle.put(base + 60, new int[] {8, 1, 0, 2, 4});
+                        en.msObj.put(base + 75, "TEXT Washes");
+                        for (int k = 0; k < 6; k++) {
+                            en.sheetCell[100 + k] = base + 77 + k;
+                        }
+                        en.layoutEdit = true;
+                        try {
+                            // a picture behind the sheet, and an object at a free place
+                            java.nio.file.Path pics = java.nio.file.Files.createTempDirectory("sdpics");
+                            java.awt.image.BufferedImage bi = new java.awt.image.BufferedImage(120, 330, java.awt.image.BufferedImage.TYPE_INT_RGB);
+                            for (int py = 0; py < 330; py++) {
+                                for (int px = 0; px < 120; px++) {
+                                    bi.setRGB(px, py, ((px * 2) << 16) | (((py * 3 / 4) % 120 + 40) << 8) | (180 - px));
+                                }
+                            }
+                            javax.imageio.ImageIO.write(bi, "png", pics.resolve("plan.png").toFile());
+                            dev.tonyd365.stagedesk.desk.SheetFree.setPicDir(pics);
+                            for (String k : new String[] {"MSBG", "1", "ENTER"}) {
+                                en.key(k);
+                            }
+                            en.msPick = base + 18;
+                            en.key("MSPOS");
+                            for (char ch : "10.5".toCharArray()) {
+                                en.key(String.valueOf(ch));
+                            }
+                            en.key("SLASH");
+                            for (char ch : ((base / 15 + 2) + ".5").toCharArray()) {
+                                en.key(String.valueOf(ch));
+                            }
+                            en.key("ENTER");
+                        } catch (java.io.IOException | RuntimeException x) {
+                            log("ms-edit picture: " + x);
+                        }
+                        en.msPick = base + 60;
+                        en.displays.open(0, dev.tonyd365.stagedesk.desk.Displays.SHEET);
+                        en.displays.scroll[0] = 31;
+                        faceMonitor(server);
                     }
                     if (c[0].equals("output-side")) {
                         var en = d.engine;

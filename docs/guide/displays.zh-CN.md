@@ -142,7 +142,7 @@ Setup > Displays 里的 *Pop-up Magic Sheet* 和 *Pop-up Nav Lock* 控制弹出 
 
 ![推子状态栏:推子 2 和 10 尚未匹配](../images/wiki/doc-fsb-match.jpg)
 
-**显示器上的鼠标操作(同 Eos):** 左键点显示器就是点屏幕,手里拿什么都行,不会拆掉控台;其他地方右键和左键一样。**标签工具菜单**(同 Eos):点标签栏最左边的齿轮,或在标签上右键 / 双击,菜单从标签上方弹出:Close Tab、Replace Tab(Tab 1 Live 和 Tab 2 PSD 不能关,是灰的)、Close All Tabs But This、Close All Tabs、Reset Columns(灰:这里的列宽固定)、Lock Frame(新标签不再开在这块屏,除非在浏览器里选)、Open New Tabs In This Frame、Zoom Out / Zoom In(Live:每行 30、25、20、15 或 10 个方块)。Live 标签的最后一行("Live Summary >")打开 Live / Blind 设置:Suppress Target Status Bar、MC Line Wrap、Suppress Target Labels、Show Reference Labels、Group Channels By 5、High Contrast、100 通道模式(关、5x20、4x25)、Reset to Default、Set Current as Default、Reset to Eos Default。点菜单外关闭。**Shift + 右键**显示器进入屏幕模式:视角移到两块屏幕正前方,鼠标解锁,左右键和滚轮直接操作屏幕;按 **Esc** 退出。要拆控台,左键点台面(按键、推子):第一下会弹出提示,1 秒内再点一下才拆除。
+**显示器上的鼠标操作(同 Eos):** 左键点显示器就是点屏幕,手里拿什么都行,不会拆掉控台;其他地方右键和左键一样。**标签工具菜单**(同 Eos):点标签栏最左边的齿轮,或在标签上右键 / 双击,菜单从标签上方弹出:Close Tab、Replace Tab(Tab 1 Live 和 Tab 2 PSD 不能关,是灰的)、Close All Tabs But This、Close All Tabs、Reset Columns(灰:这里的列宽固定)、Lock Frame(新标签不再开在这块屏,除非在浏览器里选)、Open New Tabs In This Frame、Zoom Out / Zoom In(Live:每行 30、25、20、15 或 10 个方块)。Live 标签的最后一行("Live Summary >")打开 Live / Blind 设置:Suppress Target Status Bar、MC Line Wrap、Suppress Target Labels、Show Reference Labels、Group Channels By 5、High Contrast、100 通道模式(关、5x20、4x25)、Reset to Default、Set Current as Default、Reset to Eos Default。点菜单外关闭。**框架(Frames)。** 标签页工具菜单里有 `Frames: ...`,每按一次依次切换 1 Frame、2 Columns、2 Rows、4 Frames、3 Columns、1 + 2 Frames、9 Frames、16 Frames。每个框架有自己的标签页和当前页:显示器的标签栏显示焦点框架(金色边框)的标签,点另一个框架就把焦点给它。新框架显示 Displays 浏览器。每个框架按框架的实际大小排布自己的标签页(同 Eos):列表和 Sheet 能放几行就显示几行,文字保持正常大小,窄框架放不下的部分在框架边缘截断。每个框架里都能点击(点另一个框架会把焦点给它)。**Lock Frame** 属于焦点框架(保持它的标签页);**Open New Tabs In This Frame** 让按键和命令打开的显示页都进那个框架,即使焦点在另一个框架。合并框架时它们的标签页并入第一个框架。框架随演出保存。一个显示器最多 16 个框架。菜单项 `Frames: ...` 依次切换 1 Frame、2 Columns、2 Rows、4 Frames、3 Columns、1 + 2 Frames、9 Frames 和 16 Frames;`Split Frame: Columns / Rows` 把焦点框架对半分,`Merge Frame` 把它和与它共用整条边的邻框合并(两边的标签页都保留),`Left / Right / Top / Bottom Edge In / Out` 把焦点框架的一条边移动屏幕的二十分之一(这条边上的所有框架一起动)。之后布局显示为"own"并随演出保存。**Shift + 右键**显示器进入屏幕模式:视角移到两块屏幕正前方,鼠标解锁,左右键和滚轮直接操作屏幕;按 **Esc** 退出。要拆控台,左键点台面(按键、推子):第一下会弹出提示,1 秒内再点一下才拆除。
 
 **Blind(同 Eos):** 按 `Blind` 打开选中的 Cue(没有就用当前 Cue)作为 Blind 目标;顶栏和命令行变蓝,任何操作都不影响舞台。`Cue 3 Enter`、`CP 4 Enter`(任何调色板或 Preset)、`Sub 2 Enter` 打开别的目标;空命令行按 `Next` / `Last` 在同类目标之间切换。电平、`At + n`、`At Enter`(删除数据)、调色板引用、ML Controls 和编码器都只改目标。数值按目标显示颜色(Cue:move 蓝 / 绿,沿用洋红,Block 白)。Blind 里按 `Format` 多一个表格视图:每个 Cue 一行,通道横排。`Data` 锁定显示调色板引用背后的数值("Data Latched")。选中通道后按 `About` 在右屏打开 About Channel(类型、地址、电平、来源、每个参数)。Live 方块还会显示 `R`(手动值盖过 Cue 的调色板引用)、`I`(被抑制型 Sub 压住)、`s`(被已推起的 Exclusive Sub 屏蔽)、`c`(颜色路径:手动红色 / 在 Cue 里蓝色)、`t` / `A` / `M`(独立时间、Assert、Mark),正在渐变的数值颜色变浅。
 
@@ -224,6 +224,10 @@ Quick Access:见 [Quick Access](#quick-access)。
 **对象(K2)。** 编辑模式下在命令行输入目标再点格子:`Group 5`、`CP 3`、`IP`/`FP`/`BP n`、`Preset 2`、`Macro 1`、`Cue 4`、`Sub 2`、`Effect 1`、`Snapshot 2`、`Magic Sheet 3`、`Fader 4`(该推子的 Bump 按钮)、`Pixel Map 1`(打开 Pixel Preview)、`Button <键>`(任意控台按键,如 `Button Home`)、`Softkey 1`-`6`(当前页第 n 个软键)和 `Command`(点格子,用键盘输入按键的词,再 Enter;`@` 即 At)。`Label` 加格子是文字。在 Live 中点对象等于按它的键(Group 选中、Palette 应用、Snapshot 召回、Magic Sheet 按钮打开那张、Command 键入其词)。编辑模式点对象拿起,再点空格子移动;`Delete` 加格子删除。拿起的对象可用 `Obj Size w / h`(横竖 1 到 6 格;它盖住的每一格都算点它,放不下的尺寸会被拒绝)、`Obj Shape`(0 矩形、1 标签、2 内缩)、`Obj Font`(1 小、2 中、3 大)和 `Obj Color`(0 为该类对象本色,1-8 红、橙、黄、绿、青、蓝、洋红、白)。
 
 **编辑器(K3)。** `Quick Layout Enter` 把所有 Group、Palette、Preset、Macro、Snapshot 和有内容的 Sub 依序放进空格子;`Quick Target Group 1 Thru 5` 再点一格,会从该格起横排这些目标。对象始终落在格子网格上(吸附常开);滚轮平移。标签工具菜单里的 Zoom 可以缩放格子(超出视野的列用箭头平移)。
+
+**布局工具(第 5b 批)。** 编辑模式有第四页软键:`Line`(三格长的线;宽大于高时横着画,高大于宽时竖着画)和 `Box`(空框,两格乘两格)画在其他对象后面,所以目标可以放在框里或线上;点它的任一格即可拿起,`Obj Size` 和 `Obj Color` 可以改它,Live 里点它没有反应。`Array 4 Enter` 把拿起的对象向右复制 4 份,`Array 4 / 3 Enter` 做 4 列 3 行的网格,间隔为对象大小(放不下的副本略过)。`Align 1 Enter` 把拿起的对象移到 Sheet 上第一个对象所在的行,`Align 2` 移到它所在的列。通道对象、文字、大小、形状、字体、颜色照旧,全部随演出保存。**自由位置、编组、背景。** `Obj Position 3 . 5 / 2 . 2 Enter`(第 5 页)把拿起的对象或选中的通道放到 Sheet 的任意位置:x 向右、y 向下,单位为格,从左上角算起,精度 0.1;单独按 `Obj Position` 放回最近的格子,点一个格子也会放回网格。`Obj Group 2 Enter` 把拿起的对象放进对象组 2:同一组的对象一起移动(用 `Obj Position` 或点格子都一样);`Obj Group 0` 取出。`Background Enter` 列出 `config/stagedesk/magicsheets` 里的 `.png` 图片(游戏文件夹,服务器和玩家电脑上都要有);`Background 2 Enter` 把第二张画在当前 Sheet 的对象后面(按 Sheet 宽度缩放,以真实贴图按原分辨率和真彩色绘制);`Background 0` 去掉。Sheet 随演出保存图片的名字。
+
+![编辑模式下的 Magic Sheet](../images/wiki/doc-ms-edit.jpg)
 
 **打开方式:** Magic Sheet List(Tab 14);`Tab 3 Enter`。
 
@@ -635,14 +639,26 @@ Pattern 列只对 *Relative* 效果显示,其他显示为 `-`。
 
 **标题:** `Output Viewer: Universe n`。全部 512 个 DMX 通道的网格,每行 32 个。大于 0 的通道在深蓝色格子里显示其值;为 0 的通道显示为一个点,只是每行中每第八个通道会显示它的地址编号。没有可点击的东西。
 
-## 3D View(Tab 38)
+## Augment3d(Tab 38)
 
-![3D View, tab 38](../images/wiki/doc-tab38.jpg)
+![Augment3d, tab 38](../images/wiki/doc-a3d.jpg)
 
-**标题:** `3D View (plan)`。控台所在 universe 上的灯具围绕控台(画成中间的一条)的俯视图。每个灯具是一个小方块,以其输出颜色点亮,并标有通道编号(没有则为 `?`)。没有灯具时显示 `No fixtures on this universe`。没有可点击的东西。
+**标题:** `Augment3d`。在显示器上画出灯架的 3D 视图,摄像机绕舞台旋转。灯具在世界中的位置(取自接入控台 universe 的 Minecraft 方块,相对控台)就是它们的位置,除非在 Patch Augment3d(见下)里手动设了位置。每个灯具是一个以输出颜色点亮的方块,标有通道号;一条虚线光束从它指向地面,落点处有小标记。地面是点阵(每两格一点),控台是灰色长条;玩家是带名字的橙色方块,Focus Point 是绿色十字。没有灯具时显示 `No fixtures on this universe`。
 
-玩家显示为带名字的橙色方块,Focus Point 显示为绿色十字并标 `FPn`(见下面的 Focus Points 与 Trackables)。
+| 控件 | 作用 |
+| --- | --- |
+| `<` `>` | 摄像机向左 / 向右绕行(15 度) |
+| `^` `v` | 更向下看 / 放平(10 度) |
+| `+` `-` | 放大 / 缩小 |
+| `Reset` | 回到初始视角 |
+| 点灯具 | 选中其通道(再点一次取消) |
+| 点或拖地面 | 选中的摇头灯转向那个位置(在 programmer 里设置 pan 和 tilt) |
 
+开着 **Staging Mode** 时,瞄准是暂存而不是实时:暂存的光束显示为橙色,地面标记显示将落在哪里,`Copy To Enter` 照常提交。够不到该位置的灯(pan 或 tilt 范围先到头)保持原位。在地面按住即可拖动。
+
+这里没有的和原因:真正 Augment3d 的场景模型、MVR / GDTF 导入、联动和视图模式需要 3D 引擎,这里以 Minecraft 世界为场景。Orientation 是完整的:瞄准时把地面上的点经灯具的 Yaw、Pitch(正值为前端向下)和 Roll 换算成 pan 和 tilt,3D 画面里倾斜的灯具沿它的上轴画一条蓝色短线,光束也按同样的角度画。
+
+**Patch Augment3d。** 在 Patch 标签页右上角的按钮(`Augment3d` / `Patch`)切换到 Augment3d 子页:每个通道有 `X`、`Y`、`Z`(相对控台的方块数,`*` 表示手动设置)和 `Yaw`、`Pitch`、`Roll`(度)。用命令行编辑:`5 Position 2 / 6 / Minus 3 Enter`(多个通道:`1 Thru 8 Position ...`)、`5 Orientation 90 / 0 / 0 Enter`;单独的 `Position` 或 `Orientation` 回到世界里的值。位置随演出保存。
 
 ## Focus Points(Tab 43)与 Trackables(Tab 44)
 
