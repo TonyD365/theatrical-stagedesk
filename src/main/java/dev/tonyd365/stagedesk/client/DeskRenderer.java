@@ -36,7 +36,7 @@ public class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> {
     @Override
     public void render(DeskBlockEntity be, float partial, PoseStack pose, MultiBufferSource buf, int light, int overlay) {
         // the deck and, tilted behind it, the displays
-        if (!Culling.visible(be.getBlockPos(), (be.sdx() ? SdxLayout.WIDTH : WIDTH) / 16 + 3)) {
+        if (!Culling.visible(be.getBlockPos(), (be.sdx() ? SdxLayout.REAL_W : REAL_W) / 16 + 5)) {
             return;
         }
         var cam = net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
@@ -125,6 +125,7 @@ public class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> {
             p.end();
             return;
         }
+        p.scale(DSCALE); // the deck is drawn in its own frame and scaled up to the full footprint
         // body: dark frame and palm rest, blue-grey top plate
         p.box(0, WIDTH, 0, 32, 0, DECK - 0.3, FRAME, light);
         p.box(0, WIDTH, 0, PALM_D, 0, DECK + 0.3, PALM, light);
@@ -221,16 +222,17 @@ public class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> {
             }
         }
 
+        p.unscale();
         // monitors on stands behind the desk
         for (double[] m : new double[][] {{S1_U0, S1_U1}, {S2_U0, S2_U1}}) {
             double mu = (m[0] + m[1]) / 2;
-            p.box(mu - 5, mu + 5, 37, 44, 0, 0.6, 0x111214, light);
-            p.box(mu - 1.2, mu + 1.2, 40, 41.4, 0.6, 14, 0x111214, light);
+            p.box(mu - 7, mu + 7, 37 + MON_D, 44 + MON_D, 0, 0.6, 0x111214, light);
+            p.box(mu - 1.2, mu + 1.2, 40 + MON_D, 41.4 + MON_D, 0.6, 14, 0x111214, light);
         }
         // the two displays, tilted back toward the operator
         p.tilt(SCR_D0, SCR_H0, TILT_DEG);
         for (double[] s : new double[][] {{S1_U0, S1_U1}, {S2_U0, S2_U1}}) {
-            p.box(s[0] - 0.6, s[1] + 0.6, 0, 1.0, 0, SCR_LEN, 0x111214, light);
+            p.box(s[0] - 0.6, s[1] + 0.6, 0, 1.0, GLASS_S0 - 0.8, SCR_LEN, 0x111214, light);
             p.box(s[0], s[1], -0.05, 0, GLASS_S0, GLASS_S1, GLASS, FB);
         }
         // what is on the monitors is only drawn near the desk, and its text only closer still

@@ -22,13 +22,16 @@ public final class SdxLayout {
     private SdxLayout() {
     }
 
-    public static final int COLS = 8, ROWS = 5;
-    public static final double WIDTH = COLS * 16, DECK = DeskLayout.DECK, PALM_D = 4.0;
+    public static final int COLS = 8, ROWS = 6, BLOCKS = COLS + 2;
+    /** The deck's own frame is WIDTH x 32; it is scaled by DSCALE (width and depth) to fill the BLOCKS-wide footprint under the panel. */
+    public static final double WIDTH = COLS * 16, DSCALE = BLOCKS * 16 / WIDTH, REAL_W = BLOCKS * 16, DECK = DeskLayout.DECK, PALM_D = 4.0;
 
     // ---- the display panel: the SD-1 monitors scaled up and moved onto one arm ----
-    public static final double SCR_K = 1.27, SCR_DU = 0, SCR_DD = -12.7, SCR_DH = 1.3;
+    public static final double SCR_K = 1.27, SCR_DD = -12.7 + DeskLayout.MON_D * (1 - SCR_K), SCR_DH = 1.3;
+    /** The panel is centred over the footprint. */
+    public static final double SCR_DU = REAL_W / 2 - SCR_K * (DeskLayout.S1_U0 + (DeskLayout.S2_U1 + 1.2 + 3.6)) / 2;
     /** The panel's fourth target column, in the SD-1 screen frame (before scaling). */
-    public static final double STRIP_U0 = 96.0, STRIP_U1 = 99.6, STRIP_S0 = 2.0, STRIP_S1 = 25.6;
+    public static final double STRIP_U0 = DeskLayout.S2_U1 + 1.2, STRIP_U1 = STRIP_U0 + 3.6, STRIP_S0 = 2.0, STRIP_S1 = 25.6;
 
     /** A panel point or direction in the unscaled SD-1 screen frame. */
     public static double[] toScreen(double u, double d, double h) {
@@ -264,7 +267,7 @@ public final class SdxLayout {
             return h;
         }
         if (vh < 0) {
-            double t = (DECK - oh) / vh, u = ou + vu * t, d = od + vd * t;
+            double t = (DECK - oh) / vh, u = (ou + vu * t) / DSCALE, d = (od + vd * t) / DSCALE;
             Hit k = keypadScreen(u, d, e);
             return k != null ? k : deck(u, d, netRows);
         }

@@ -42,8 +42,8 @@ The command reference is the official [Eos manual](https://www.etcconnect.com/We
 
 | | |
 | --- | --- |
-| **SD-1** (6 blocks wide) | The compact desk: 40 faders in two rows, two monitors on stands. |
-| **SD-X** (8 blocks wide) | The flagship desk: one wide display panel, 40 target keys, ten motorised faders with lit scroll wheels, an encoder screen with six encoders. See the [SD-X guide](docs/guide/sdx.md). |
+| **SD-1** (8 blocks wide) | The compact desk: 40 faders in two rows, two monitors on stands. |
+| **SD-X** (10 blocks wide) | The flagship desk: one wide display panel, 40 target keys, ten motorised faders with lit scroll wheels, an encoder screen with six encoders. See the [SD-X guide](docs/guide/sdx.md). |
 
 Both run the same software, and a show saved on one loads on the other.
 
@@ -103,4 +103,6 @@ only DMX fixture is the moving light. Everything else on the desk works as on 1.
 ## License
 
 [MIT](LICENSE). StageDesk is an independent fan project and is not affiliated with any lighting
+
+The desk screens use the [Inter](https://github.com/rsms/inter) typeface by The Inter Project Authors, under the SIL Open Font License 1.1 (`src/main/resources/assets/stagedesk/font/inter-ofl.txt`).
 console manufacturer.

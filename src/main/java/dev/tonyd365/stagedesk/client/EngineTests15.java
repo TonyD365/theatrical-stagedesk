@@ -273,7 +273,7 @@ final class EngineTests15 {
                 d.frameTab(0, 1) == Displays.BROWSER && d.frameTab(0, 0) == Displays.CHANNELS);
         var a = dev.tonyd365.stagedesk.ui.Tabs.area(0);
         double sMid = (a[2] + a[3]) / 2, u0 = dev.tonyd365.stagedesk.desk.DeskLayout.monitorU0(0);
-        var hit = dev.tonyd365.stagedesk.desk.DeskLayout.screen(u0 + 35, sMid, e);
+        var hit = dev.tonyd365.stagedesk.desk.DeskLayout.screen(u0 + 35 * dev.tonyd365.stagedesk.desk.DeskLayout.KX, sMid, e);
         expect("F5c a tap in the other frame puts it in focus " + (hit == null ? "null" : hit.kind() + " " + hit.index()), hit != null && hit.kind().equals("frame") && hit.index() == 1);
         d.focusFrame(0, 1);
         d.open(0, Displays.PATCH);
@@ -472,10 +472,10 @@ final class EngineTests15 {
         double[] fc = g.focus();
         double[] q = g.project(3, 6, -2, vp, fc);
         double u0 = dev.tonyd365.stagedesk.desk.DeskLayout.monitorU0(0);
-        var hit = dev.tonyd365.stagedesk.desk.DeskLayout.screen(u0 + q[0], q[1], e);
+        var hit = dev.tonyd365.stagedesk.desk.DeskLayout.screen(u0 + q[0] * dev.tonyd365.stagedesk.desk.DeskLayout.KX, q[1], e);
         expect("A5i a tap on a fixture picks its channel " + (hit == null ? "null" : hit.kind() + " " + hit.index()), hit != null && hit.kind().equals("a3dsel") && hit.index() == 0);
         double[] fl = g.project(1, dev.tonyd365.stagedesk.desk.Gap5b.FLOOR, 1, vp, fc);
-        hit = dev.tonyd365.stagedesk.desk.DeskLayout.screen(u0 + fl[0], fl[1], e);
+        hit = dev.tonyd365.stagedesk.desk.DeskLayout.screen(u0 + fl[0] * dev.tonyd365.stagedesk.desk.DeskLayout.KX, fl[1], e);
         expect("A5j a tap on the floor gives the place " + (hit == null ? "null" : hit.kind() + " " + hit.index() + " " + hit.value()),
                 hit != null && hit.kind().equals("a3dfloor") && Math.abs(hit.index() / 10.0 - 1) < 1.5 && Math.abs(hit.value() / 10.0 - 1) < 1.5 && (hit.flags() & dev.tonyd365.stagedesk.ui.Box.DRAG) != 0);
         e.touchChannel(0);

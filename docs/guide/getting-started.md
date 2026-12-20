@@ -29,9 +29,9 @@ They have no crafting recipe. Both run the same software; the SD-X's surface is 
 
 | | SD-1 | SD-X |
 | --- | --- | --- |
-| Width | 6 blocks to the right of the block you place | 8 blocks |
-| Depth | 2, plus one row for the monitors behind | 2, plus one row for the display panel behind |
-| Headroom | 2 blocks | 3 blocks |
+| Width | 8 blocks to the right of the block you place | 10 blocks |
+| Depth | 4 (3 of deck, plus one row for the monitors behind) | 4 (3 of deck, plus one row for the display panel behind) |
+| Headroom | 3 blocks | 3 blocks |
 
 Place it on the floor. The block you place is the front-left corner. Keep that footprint clear: breaking any part
 removes the whole desk (and its show, so save to a file first).

@@ -18,7 +18,13 @@ public final class DeskLayout {
     }
 
     public static final int COLS = 6;
+    /** The deck is drawn and hit-tested in its own frame, WIDTH x 32 units; the block grid is {@code BLOCKS} wide, so the deck is scaled up
+     * by DSCALE (width and depth, not height) to fill the footprint as wide as the monitors. */
     public static final double WIDTH = COLS * 16;
+    public static final int BLOCKS = COLS + 2;
+    public static final double DSCALE = BLOCKS * 16 / WIDTH, REAL_W = BLOCKS * 16;
+    /** The monitors stand this far behind where they did on the unscaled deck (one more row of blocks of deck depth). */
+    public static final double MON_D = 16;
     public static final double DECK = 5;
     /** The deck's usable plate, between the front palm rest and the back edge. */
     public static final double PLATE_D0 = 3.2, PLATE_D1 = 24;
@@ -353,16 +359,43 @@ public final class DeskLayout {
 
     // ---- monitors, on stands behind the desk ----
     /** Bottom edge of the glass, and the direction up the glass (unit vector in depth, h). */
-    public static final double SCR_D0 = 36, SCR_H0 = 4.5, SCR_DD = 0.139, SCR_DH = 0.990, SCR_LEN = 27.4;
+    /** How much taller the monitors are than the first Eos-look build (26 -> 35 units of glass): the glass grows downward in s
+     * (everything under the content moves down by this much) and the glass origin moves up the same, so the bottom edge stays put. */
+    public static final double TALL = 9.0;
+    public static final double SCR_DD = 0.139, SCR_DH = 0.990, SCR_D0 = 36 + MON_D + TALL * SCR_DD, SCR_H0 = 4.5 + TALL * SCR_DH, SCR_LEN = 27.4;
     public static final double TILT_DEG = Math.toDegrees(Math.atan2(SCR_DD, SCR_DH));
-    public static final double S1_U0 = 1.2, S1_U1 = 47.2, S2_U0 = 48.8, S2_U1 = 94.8, GLASS_S0 = 0.8, GLASS_S1 = 26.6;
+    /** The monitors are wider than the first Eos-look build (46 -> 58 units): every x of the layout (0-46) is stretched by KX on the
+     * glass while text keeps its size, so columns and margins open up. They are as wide as the (scaled) deck. */
+    public static final double LAYOUT_W = 46, GLASS_W = 58, KX = GLASS_W / LAYOUT_W;
+    public static final double S1_U0 = REAL_W / 2 - 0.8 - GLASS_W, S1_U1 = REAL_W / 2 - 0.8, S2_U0 = REAL_W / 2 + 0.8, S2_U1 = REAL_W / 2 + 0.8 + GLASS_W,
+            GLASS_S0 = 0.8 - TALL, GLASS_S1 = 26.6;
     // monitor regions, in s (up the glass)
-    public static final double TOP_S0 = 25.2, CONTENT_S0 = 3.9, CONTENT_S1 = 25.0, TAB_S0 = 2.3, TAB_S1 = 3.6, CMD_S0 = 0.8, CMD_S1 = 2.1;
-    public static final double TAB_X0 = 1.4, TAB_W = 8, PLUS_W = 1.6;
+    public static final double TOP_S0 = 25.81, CONTENT_S0 = 2.45 - TALL, CONTENT_S1 = 25.75, TAB_S0 = 1.5 - TALL, TAB_S1 = 2.37 - TALL, CMD_S0 = 0.8 - TALL, CMD_S1 = 1.45 - TALL; // Eos: 24 px tab bar, 18 px command line
+    public static final double TAB_X0 = 0.9, TAB_W = 8, PLUS_W = 1.6;
 
     /** Width of one tab when {@code n} tabs share the bar: shrinks so every tab and the "+" stay on the monitor. */
     public static double tabW(int n) {
         return Math.min(TAB_W, (46 - TAB_X0 - PLUS_W - 0.2) / Math.max(1, n));
+    }
+
+    /** Eos tabs are as wide as their label (estimated per character, the same on server and client), the row shrunk to fit. */
+    public static double[] tabXs(DeskEngine e, int m) {
+        java.util.List<Integer> tabs = e.displays.tabs.get(m);
+        int n = tabs.size();
+        double[] w = new double[n];
+        double sum = 0;
+        for (int i = 0; i < n; i++) {
+            String l = Displays.number(tabs.get(i)) + " " + Displays.tabLabel(e, tabs.get(i));
+            w[i] = 0.6 + 0.2 * l.length() + (i == Math.min(e.displays.active[m], n - 1) ? 0.45 : 0); // padding, label, close mark
+            sum += w[i];
+        }
+        double k = Math.min(1, (46 - TAB_X0 - PLUS_W - 0.2) / Math.max(0.01, sum));
+        double[] x = new double[n + 1];
+        x[0] = TAB_X0;
+        for (int i = 0; i < n; i++) {
+            x[i + 1] = x[i] + w[i] * k;
+        }
+        return x;
     }
     // Channels (Table): tiles, and the cue strip under them
     public static final int GRID_COLS = 20;
@@ -370,15 +403,15 @@ public final class DeskLayout {
     public static final int LAYOUT_CELLS = DeskEngine.CHANNELS, LAYOUT_ROWS = 8;
     /** The Magic Sheet has room past the channels for its objects (8 more rows). */
     public static final int SHEET_CELLS = LAYOUT_CELLS + 15 * 8;
-    public static final double GRID_X0 = 0.6, GRID_X1 = 45.4, GRID_TOP = 23.4, STRIP_S0 = 4.2, STRIP_S1 = 8.6;
+    public static final double GRID_X0 = 0.6, GRID_X1 = 45.4, GRID_TOP = 25.05, STRIP_S0 = 2.6 - TALL, STRIP_S1 = 5.45 - TALL + 3.0; // the Home list takes 3 of the taller monitor
     // PSD cue rows and the softkey row
-    public static final int CUE_ROWS = 11;
+    public static final int CUE_ROWS = 24;
     /** Monitor 2 has the softkey row under its command line; its bottom bars sit this much higher. */
     public static final double SK_H = 1.45;
     public static final double MASTER_S0 = 4.0, MASTER_S1 = 6.0;
     // ML Controls, as Eos's Tab 5: category keys down the left, then every category as a block of
     // a header column, its tool, and one fader strip per parameter, flowing over two rows
-    public static final double ML_RAIL_X1 = 3.2, ML_X0 = 3.5, ML_X1 = 45.7, ML_ROW1_S1 = 23.9, ML_ROW_H = 9.0, ML_ROW_GAP = 0.3;
+    public static final double ML_RAIL_X1 = 1.78, ML_X0 = 1.92, ML_X1 = 45.7, ML_ROW1_S1 = 24.65, ML_ROW_H = 9.0, ML_ROW_GAP = 0.3;
     public static final double ML_HEAD_W = 2.5, ML_STRIP_W = 2.3, ML_TOOL_W = 7.6, ML_GOBO_W = 9.0;
     /** Eos's rail order: Intens, Focus, Color, Form, Image, Shutter (indices into ENC_PAGES). */
     public static final int[] ML_RAIL = {0, 1, 2, 5, 4, 3};
@@ -446,14 +479,16 @@ public final class DeskLayout {
     public static List<MlCell> mlCells(DeskEngine e, int m) {
         List<MlCell> c = new ArrayList<>();
         double bottom = TAB_S1 + off(m) + lift() + 0.2, avail = ML_ROW1_S1 - bottom;
-        double rh = Math.min(1.4, avail / (ML_RAIL.length + 2));
+        // Eos (MEASURE-ml.md): rail keys 65 x 37 L at a 40 L pitch from 11 L under the top; the category row 65 x 26 L, 71 L pitch
+        double top = CONTENT_S1 - 0.27, rh = Math.min(0.96, (top - bottom) / (ML_RAIL.length + 2));
         for (int i = 0; i < ML_RAIL.length; i++) {
-            double t = ML_ROW1_S1 - i * rh;
-            c.add(new MlCell("rail", ML_RAIL[i], -1, 0.3, ML_RAIL_X1, t - rh + 0.1, t));
+            double t = top - i * rh;
+            c.add(new MlCell("rail", ML_RAIL[i], -1, 0.22, ML_RAIL_X1, t - rh + 0.07, t));
+            c.add(new MlCell("cat", ML_RAIL[i], -1, ML_X0 + i * 1.71, ML_X0 + i * 1.71 + 1.56, top - 0.68, top - 0.05));
         }
-        double t2 = ML_ROW1_S1 - ML_RAIL.length * rh;
-        c.add(new MlCell("homeall", -1, -1, 0.3, ML_RAIL_X1, t2 - rh + 0.1, t2));
-        c.add(new MlCell("allnps", -1, -1, 0.3, ML_RAIL_X1, t2 - 2 * rh + 0.1, t2 - rh));
+        double t2 = top - ML_RAIL.length * rh - 0.3;
+        c.add(new MlCell("homeall", -1, -1, 0.22, ML_RAIL_X1, t2 - rh + 0.07, t2));
+        c.add(new MlCell("allnps", -1, -1, 0.22, ML_RAIL_X1, t2 - 2 * rh + 0.07, t2 - rh));
         List<Integer> pages = mlPages(e);
         int start = Math.max(0, pages.indexOf(e.mlStart));
         // which blocks go in which row (a block that does not fit what is left of a row wraps)
@@ -533,7 +568,20 @@ public final class DeskLayout {
     public static final double FB_H = 3.0;
     /** The CIA band of monitor 2 (Eos Central Information Area): parameter display and encoders, between the softkeys and
      * the command line. */
-    public static final double CIA_H = 3.3, CIA_S0 = 2.1 + 3.0 + 0.05, CIA_S1 = CIA_S0 + CIA_H, CIA_CAT_H = 1.15, CIA_ENC_X0 = 25.5;
+    public static final double CIA_H = 6.85, CIA_S0 = 2.1 - TALL + 3.0 + 0.05, CIA_S1 = CIA_S0 + CIA_H, CIA_CAT_H = 1.15, CIA_ENC_X0 = 25.5;
+
+    /** Monitor 1, under the tab bar as on Eos: the triangle row, the command line and the softkey row (Eos sizes, MEASURE-home.md). */
+    public static final double M1_SK_S0 = 0.85 - TALL, M1_SK_S1 = 1.88 - TALL, M1_CMD_S0 = 1.98 - TALL, M1_CMD_S1 = 2.58 - TALL, M1_ROW_S0 = 2.69 - TALL, M1_ROW_S1 = 3.41 - TALL,
+            M1_SK_W = 1.755, M1_SK_PITCH = 1.827;
+
+    /** Monitor 2's Browser view, as the lower half of Eos's screen (MEASURE-monitor2.md, 1.5 L per measured px, k = 0.02404):
+     * a grid of 7 x 6 keys 1.69 x 1.01 at a 1.84 x 1.14 pitch, the tree from x 12.85 with a 0.43 header and 0.6 rows. */
+    public static final double CIA_GX0 = 0.05, CIA_GPITCH = 1.84, CIA_GW = 1.69, CIA_GROW = 1.14, CIA_GH = 1.01;
+    public static final double CIA_TX0 = 12.85, CIA_THEAD = 0.43, CIA_TROW = 0.6;
+    public static final int CIA_TREE_ROWS = 10;
+    public static final String[][] CIA_GRID = {
+        {"", "", "", "", "", "", ""}, {"Filters", "", "", "", "", "", ""}, {"", "", "", "", "", "", ""},
+        {"All Speed", "", "", "", "", "", ""}, {"AllNPs", "", "", "", "", "", ""}, {"", "Intens", "", "", "Beam", "-", "-"}};
 
     /** The size {width, height, height of the whole area} of the frame being laid out or drawn (null: the whole content area): a tab laid out in a frame is laid out at its real size. */
     private static final ThreadLocal<double[]> VIEW = new ThreadLocal<>();
@@ -557,7 +605,7 @@ public final class DeskLayout {
     }
 
     public static double off(int m) {
-        return m == 1 ? SK_H + FB_H + CIA_H : 0;
+        return m == 1 ? SK_H + FB_H + CIA_H : 3.45 - TALL - TAB_S0;
     }
 
     /** Rows of a list display that fit above the tab bar of monitor {@code m}. */
@@ -578,7 +626,7 @@ public final class DeskLayout {
     public static final double ENC_S0 = 11.0, ENC_S1 = 19.0, ENC_PAGE_W = 4.6, ENC_X0 = 19.6, ENC_W = 6.5;
     // Patch display: the Type column (tap to change the type)
     public static final double TYPE_X0 = 10, TYPE_X1 = 22;
-    public static final double CUE_TOP = 22.4, CUE_ROW_H = 1.3, SOFT_S0 = 0.8, SOFT_S1 = 2.1;
+    public static final double CUE_TOP = 24.3, CUE_ROW_H = 1.0, SOFT_S0 = 0.8 - TALL, SOFT_S1 = 2.1 - TALL;
     /** Softkey pages (More SK steps through them). */
     public static final String[][] SOFT_PAGES = {
         {"PATCH", "HILITE", "HOME", "SELMAN", "SELACT", "QUERY"},
@@ -703,7 +751,11 @@ public final class DeskLayout {
 
     /** Cue {Attributes} softkeys, while a cue is on the command line (as Eos after [Cue] n). */
     /** Effect List column starts (Eos effect editor fields). */
-    public static final double[] FX_COLS = {0.8, 3, 7.6, 12.4, 16.6, 21.6, 24.2, 27, 30, 33, 35.3, 38.3, 43.2};
+    /** Effect List columns in Eos's order (Effect, Label, Icon, Type, Entry, Exit, Dur/Cyc, Scale), then ours (Pattern, Param,
+     * Cycle, Grp, Trail, Attributes). */
+    public static final double[] FX_COLS = {0.8, 3, 10.5, 12.6, 16.0, 18.4, 20.8, 23.2, 25.6, 29.4, 33.0, 35.6, 37.6, 40.0};
+    /** The field each Effect List column edits (the old column order; -1: the Icon column, nothing to edit). */
+    public static final int[] FX_FIELD = {0, 1, -1, 2, 7, 8, 12, 5, 3, 4, 6, 9, 10, 11};
         public static final String[] CUE_SOFT = {"LINK", "RATE", "CURVE", "ALLFADE", "SCENE", "EXECUTE"};
     /** Cue attributes, two pages (More SK): the second holds Note, Manual time, Time Disable, Scene End. */
     public static final String[][] CUE_PAGES = {CUE_SOFT, {"NOTE", "MANUAL", "TIMEDIS", "SCENEEND", "PREHEAT", "STOPFX"}, {"ALERTTIME", "REPLACE"}};
@@ -803,8 +855,8 @@ public final class DeskLayout {
     /** Fader Configuration columns: Fader, Level, Mode, Chans, Bump, Type, Button A, Button B. */
     public static final double[] FADER_COLS = {0.8, 6.3, 10.3, 17, 21, 26.5, 35, 40.5};
     // list displays
-    public static final int LIST_ROWS = 13;
-    public static final double LIST_HEAD = 23.6, LIST_TOP = 22.6, LIST_ROW_H = 1.3;
+    public static final int LIST_ROWS = 28;
+    public static final double LIST_HEAD = 24.75, LIST_TOP = 24.15, LIST_ROW_H = 0.95; // Eos: 20 px rows
     // Faders display: two banks of twenty strips
     public static final double FD_TOP0 = 15.2, FD_TOP1 = 5.2, FD_H = 7.6;
 
@@ -838,6 +890,11 @@ public final class DeskLayout {
     public static final double SHEET_TOP = 23.2, SHEET_ROW = 2.3, SHEET_W = 2.85, PIX_ROW = 2.2, PIX_W = 2.93;
     public static final double VK_TOP = 23.2;
 
+    /** The deck-frame u of layout x on monitor {@code m} (layout x is stretched by KX on the glass). */
+    public static double gx(int m, double x) {
+        return monitorU0(m) + x * KX;
+    }
+
     public static double monitorU0(int m) {
         return m == 0 ? S1_U0 : S2_U0;
     }
@@ -845,7 +902,7 @@ public final class DeskLayout {
     /** What a click hits. kind: fader, select, bump, master, rate, wheel, key, grid, cue, soft, none. */
     /** First grid row shown on the Live table of display {@code m}, clamped to the channels Flexi shows. */
     /** Live summary as on Eos: 20 tiles a row in groups of 5, a row of intensity-only channels short, one with F/C/B rows tall. */
-    public static final double GRID_GAP = 0.7, GRID_BOTTOM = 9.0, TILE_SHORT = 1.75, TILE_TALL = 2.85;
+    public static final double GRID_GAP = 0.7, GRID_BOTTOM = 5.6 - TALL + 3.0, TILE_SHORT = 1.90, TILE_TALL = 3.0, ROW_GAP = 0.096, COL_GAP = 0.072;
 
     public static double tileW() {
         return (GRID_X1 - GRID_X0 - 3 * GRID_GAP) / GRID_COLS;
@@ -861,12 +918,12 @@ public final class DeskLayout {
         if (e.hundredMode > 0) {
             return e.hundredMode == 1 ? 20 : 25;
         }
-        return new int[] {30, 25, 20, 15, 10}[e.displays.zoomOf(m) + 2];
+        return new int[] {44, 38, 32, 22, 16}[e.displays.zoomOf(m) + 2]; // Eos cell size (1.30 u wide): 32 a row
     }
 
     /** Size of tiles and their text relative to the normal view. */
     public static double scale(DeskEngine e, int m) {
-        return Math.min(1.6, 20.0 / cols(e, m));
+        return Math.min(1.6, 32.0 / cols(e, m));
     }
 
     /** As {@link #colX(int)}, for the zoom / mode of monitor m and the Live config "Group Channels By 5" (off: no gaps). */
@@ -913,7 +970,7 @@ public final class DeskLayout {
                 break;
             }
             r.add(s);
-            s -= h + 0.3;
+            s -= h + ROW_GAP;
         }
         r.add(s);
         return r.stream().mapToDouble(Double::doubleValue).toArray();
@@ -1162,7 +1219,7 @@ public final class DeskLayout {
     /** The menu box above its tab: {x0, bottom, top}. */
     public static double[] menuBox(DeskEngine e) {
         int n = menuRows(e).size();
-        double x0 = Math.max(0.2, Math.min(TAB_X0 + e.menuTab * tabW(e.displays.tabs.get(e.menuMon).size()) - 0.5, 46 - MENU_W - (e.menuSub ? SUB_W + 0.3 : 0) - 0.2));
+        double x0 = Math.max(0.2, Math.min(tabXs(e, e.menuMon)[Math.min(e.menuTab, e.displays.tabs.get(e.menuMon).size())] - 0.5, 46 - MENU_W - (e.menuSub ? SUB_W + 0.3 : 0) - 0.2));
         double bot = TAB_S1 + off(e.menuMon) + 0.35;
         return new double[] {x0, bot, bot + n * MENU_ROW};
     }
@@ -1195,7 +1252,7 @@ public final class DeskLayout {
         return Math.max(0, Math.min(100, (d - d0) / (d1 - d0) * 100));
     }
 
-    /** A point on the deck. */
+    /** A point on the deck, in the deck's own frame (the panel's u and depth divided by {@link #DSCALE}). */
     public static Hit deck(double u, double d, int netRows) {
         if (u >= NET_U0 && u <= NET_U1) {
             for (int i = 0; i < netRows; i++) {
@@ -1267,7 +1324,7 @@ public final class DeskLayout {
         }
         if (vh < 0) {
             double t = (DECK - oh) / vh;
-            return deck(ou + vu * t, od + vd * t, netRows);
+            return deck((ou + vu * t) / DSCALE, (od + vd * t) / DSCALE, netRows);
         }
         return null;
     }
@@ -1295,7 +1352,7 @@ public final class DeskLayout {
         double t = ((SCR_D0 - od) * nd + (SCR_H0 - oh) * nh) / den;
         double pu = ou + vu * t, s = (od + vd * t - SCR_D0) * SCR_DD + (oh + vh * t - SCR_H0) * SCR_DH;
         int m = pu < S1_U1 ? 0 : 1;
-        return new double[] {m, pu - monitorU0(m), s};
+        return new double[] {m, (pu - monitorU0(m)) / KX, s};
     }
 
     /** Whether the ray meets the monitors' glass. */
@@ -1319,7 +1376,7 @@ public final class DeskLayout {
         if (m < 0 || s < GLASS_S0 || s > GLASS_S1) {
             return null;
         }
-        double x = u - monitorU0(m);
+        double x = (u - monitorU0(m)) / KX;
         Displays ds = e.displays;
         if (e.pickMon == m) {
             return pickHit(e, m, x, s);

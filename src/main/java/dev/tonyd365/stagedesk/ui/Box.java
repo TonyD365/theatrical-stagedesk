@@ -47,7 +47,7 @@ public final class Box {
     // style: rgb or -1 for none; text is shrunk to fit when asked, else cut with an ellipsis
     public int bg = -1, edge = -1, color = 0xD8DCE2;
     public String text;
-    public double size = 0.6;
+    public double size = 0.42; // Eos list text
     /** 0 left, 1 centre, 2 right. */
     public int align;
     public boolean shrink;

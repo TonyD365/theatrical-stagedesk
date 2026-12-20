@@ -42,10 +42,12 @@ import org.jetbrains.annotations.Nullable;
  */
 public class DeskBlock extends BaseEntityBlock {
 
-    /** Rows 0-1: the desk; row 2: the monitors' stands behind it; row 3: the monitors' upper half, above row 2. */
-    public static final int COLS = DeskLayout.COLS, ROWS = 4;
+    /** Rows 0-2: the desk; row 3: the monitors' stands behind it; rows 4-5: the monitors, above row 3. */
+    public static final int COLS = DeskLayout.BLOCKS, ROWS = 6; // desk (3 deep), stands, and two rows of monitor above them (the taller monitors)
+    /** Blocks of depth under the deck (the deck is scaled up and takes three). */
+    private static final int DESK_ROWS = 3;
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
-    public static final IntegerProperty COL = IntegerProperty.create("col", 0, SdxLayout.COLS - 1);
+    public static final IntegerProperty COL = IntegerProperty.create("col", 0, SdxLayout.COLS + 1);
     public static final IntegerProperty ROW = IntegerProperty.create("row", 0, SdxLayout.ROWS - 1);
     private static final VoxelShape FRONT = box(0, 0, 0, 16, DeskLayout.DECK, 16);
     private static final VoxelShape FULL = box(0, 0, 0, 16, 16, 16);
@@ -72,7 +74,7 @@ public class DeskBlock extends BaseEntityBlock {
 
     @Override
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
-        return state.getValue(ROW) <= 1 ? FRONT : FULL;
+        return state.getValue(ROW) <= 2 ? FRONT : FULL;
     }
 
     /** Blocks across (the SD-X is wider). */
@@ -100,11 +102,11 @@ public class DeskBlock extends BaseEntityBlock {
     public static BlockPos mainPos(BlockState s, BlockPos pos) {
         Direction f = s.getValue(FACING);
         int r = s.getValue(ROW);
-        return pos.relative(right(f), -s.getValue(COL)).relative(f.getOpposite(), -Math.min(r, 2)).below(Math.max(0, r - 2));
+        return pos.relative(right(f), -s.getValue(COL)).relative(f.getOpposite(), -Math.min(r, DESK_ROWS)).below(Math.max(0, r - DESK_ROWS));
     }
 
     private static BlockPos partPos(BlockPos main, Direction f, int c, int r) {
-        return main.relative(right(f), c).relative(f.getOpposite(), Math.min(r, 2)).above(Math.max(0, r - 2));
+        return main.relative(right(f), c).relative(f.getOpposite(), Math.min(r, DESK_ROWS)).above(Math.max(0, r - DESK_ROWS));
     }
 
     @Nullable
@@ -388,6 +390,21 @@ public class DeskBlock extends BaseEntityBlock {
             case "fader" -> e.handFader(h.index(), e.faderPos(h.index()) + 5 * dir);
             case "tpick", "tpscroll", "tpclose" -> e.pickScroll(-dir * 3);
             case "fswitch" -> e.faderMode = Math.floorMod(e.faderMode + dir, 5);
+            case "vfpage", "vfbank" -> {
+                for (int mm = 0; mm < e.displays.scroll.length; mm++) {
+                    if (e.displays.current(mm) == Displays.FADERS) {
+                        e.displays.scroll[mm] = Math.max(0, Math.min(DeskEngine.FADERS / 10 - 1, e.displays.scroll[mm] - dir));
+                    }
+                }
+            }
+            case "ciafile", "ciatree" -> e.ciaScroll = Math.max(0, Math.min(Math.max(0, be.fileRows().size() - DeskLayout.CIA_TREE_ROWS), e.ciaScroll - dir));
+            case "fcpage", "fcfg" -> {
+                for (int mm = 0; mm < e.displays.scroll.length; mm++) {
+                    if (e.displays.current(mm) == Displays.FADERCFG) {
+                        e.displays.scroll[mm] = Math.max(0, Math.min((DeskEngine.SUBS + 9) / 10 - 1, e.displays.scroll[mm] - dir));
+                    }
+                }
+            }
             case "xpage" -> be.xPage = Math.floorMod(be.xPage + dir, DeskEngine.FADERS / SdxLayout.FADERS);
             case "fscroll" -> {
                 return scroll(be, new DeskLayout.Hit("fader", h.index(), null, 0), dir);
@@ -396,7 +413,7 @@ public class DeskBlock extends BaseEntityBlock {
             case "rate" -> e.setMaster(1, e.masterB + 5 * dir);
             case "wheel" -> e.wheel(2 * dir);
             case "enc" -> e.encoder(h.index(), 2 * dir);
-            case "mlwheel", "mlrail", "mlhome", "mlbtn", "mlset", "mlslide", "mltool", "mlall", "mlfold" -> {
+            case "mlwheel", "mlrail", "mlhome", "mlbtn", "mlset", "mlslide", "mltool", "mlall", "mlfold", "mlact" -> {
                 // ML Controls: the wheel moves the first category block
                 var pages = DeskLayout.mlPages(e);
                 int at = Math.max(0, pages.indexOf(e.mlStart));
@@ -683,7 +700,46 @@ public class DeskBlock extends BaseEntityBlock {
                 int m = (int) h.value(), vc = DeskLayout.sheetCols(e, m);
                 e.displays.panX[m] = Math.max(0, Math.min(DeskLayout.SHEET_COLS - vc, e.displays.panX[m] + h.index()));
             }
-            case "dstype" -> e.dsBanks[h.index()] = (e.dsBanks[h.index()] + 1) % DeskEngine.DS_TYPES.length;
+            case "dstype" -> e.dsChoose = h.index(); // Eos: the bank's header opens the row of category buttons
+            case "dspick" -> {
+                if (e.dsChoose >= 0 && e.dsChoose < 3) {
+                    e.dsBanks[e.dsChoose] = h.index();
+                    e.dsPage[e.dsChoose] = 0;
+                }
+                e.dsChoose = -1;
+            }
+            case "dsclose" -> e.dsChoose = -1;
+            case "vfpage", "vfbank" -> {
+                // Virtual Faders: which ten of the page's faders show
+                for (int mm = 0; mm < e.displays.scroll.length; mm++) {
+                    if (e.displays.current(mm) == Displays.FADERS) {
+                        int v = h.kind().equals("vfbank") ? h.index() : e.displays.scroll[mm] + h.index();
+                        e.displays.scroll[mm] = Math.max(0, Math.min(DeskEngine.FADERS / 10 - 1, v));
+                    }
+                }
+            }
+            case "fcpage" -> {
+                int pages = (DeskEngine.SUBS + 9) / 10, m = h.index() == 0 ? 0 : -1;
+                for (int mm = 0; mm < e.displays.scroll.length; mm++) {
+                    if (e.displays.current(mm) == Displays.FADERCFG) {
+                        e.displays.scroll[mm] = Math.max(0, Math.min(pages - 1, e.displays.scroll[mm] + h.index()));
+                    }
+                }
+            }
+            case "fcfg" -> {
+                // Fader Configuration card: the same edits as the old table's columns
+                int sub = h.index() / 10;
+                switch (h.index() % 10) {
+                    case 0 -> e.selectSub(sub);
+                    case 1 -> e.subInhibit[sub] = !e.subInhibit[sub];
+                    case 3 -> e.assignSub(sub);
+                    case 4 -> e.cycleFader(sub, 0);
+                    case 5 -> e.cycleFader(sub, -1);
+                    case 6 -> e.cycleFader(sub, -2);
+                    case 7 -> e.subBumpMode[sub] = (e.subBumpMode[sub] + 1) % DeskEngine.SUB_BTN.length;
+                    default -> e.selectSub(sub);
+                }
+            }
             case "dspage" -> {
                 int b = h.index() / 2;
                 e.dsPage[b] = Math.max(0, e.dsPage[b] + (h.index() % 2 == 0 ? -1 : 1));
@@ -859,7 +915,21 @@ public class DeskBlock extends BaseEntityBlock {
                     default -> e.pickXY(xy[0], h.value() * ColorPicker.YMAX);
                 }
             }
-            case "encpage" -> e.encKey(h.index());
+            case "encpage" -> {
+                e.encKey(h.index());
+                e.ciaEnc = true; // Eos: a category shows the encoders in the CIA
+            }
+            case "ciacat" -> {
+                e.encKey(h.index());
+                e.ciaEnc = true;
+            }
+            case "ciabrowse" -> e.ciaEnc = false;
+            case "ciafile" -> {
+                be.fileTap(h.index(), h.value());
+                if (!be.fileDialog.isEmpty()) {
+                    e.displays.openCia(); // the dialog shows on monitor 2's display, as the Browser tab
+                }
+            }
             case "mlwheel" -> { }
             case "mlfold" -> e.mlFold ^= 1 << h.index();
             case "mlrail" -> {
@@ -1009,7 +1079,7 @@ public class DeskBlock extends BaseEntityBlock {
                     while (f + 1 < x.length && col >= x[f + 1]) {
                         f++;
                     }
-                    switch (f) {
+                    switch (DeskLayout.FX_FIELD[f]) {
                         case 0 -> {
                             e.tokens.add("EFFECT");
                             e.tokens.add(Integer.toString(n));

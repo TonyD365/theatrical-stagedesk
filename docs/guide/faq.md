@@ -6,8 +6,8 @@ and [Diagnostics](displays.md#diagnostics-tab-99) lists the network, universe an
 
 ## Choosing and placing
 
-**Which desk should I pick?** Both run the same software, so pick by space and style. The **SD-1** is 6 blocks
-wide, with 40 physical faders on two rows. The **SD-X** is 8 blocks wide and three high; it has ten motorised faders
+**Which desk should I pick?** Both run the same software, so pick by space and style. The **SD-1** is 8 blocks
+wide, with 40 physical faders on two rows. The **SD-X** is 10 blocks wide and three high; it has ten motorised faders
 paged through all 40, plus 40 target keys and an encoder screen with six encoders, and suits a flagship booth. A show
 saved on one loads on the other. See [The SD-X](sdx.md).
 
