@@ -242,6 +242,40 @@ public final class Playback {
         return (release ? "Release " : "Off ") + list;
     }
 
+    /** [Off] & [Load] (Eos p.645): like Off, but the current and pending cues remain, so Go runs the list on in sequence. */
+    public String offKeep(DeskEngine e) {
+        int c = current, p = pending;
+        String r = off(e, false);
+        current = c;
+        pending = p;
+        return r;
+    }
+
+    /** {Man Override} & [Load] (Eos p.645): the fade in progress is frozen where it is and the fader finishes it by hand; the
+     * override lets go by itself when the fader reaches the top. */
+    public String manOverride(DeskEngine e) {
+        TreeMap<Integer, DeskEngine.Cue> cues = e.lists.get(list);
+        if (slot < 0 || current < 0 || cues == null || !fades.fading()) {
+            return "Man Override: nothing is fading on list " + list;
+        }
+        xFrom = play.clone();
+        xTo = new float[CH];
+        xFromP = new float[CH][NP];
+        xToP = new float[CH][NP];
+        for (int ch = 0; ch < CH; ch++) {
+            xTo[ch] = e.trackedLevel(cues, current, ch);
+            for (int q = 0; q < NP; q++) {
+                xFromP[ch][q] = playP[ch][q];
+                xToP[ch][q] = e.trackedParam(cues, current, ch, q);
+            }
+        }
+        fades.clear();
+        manualKey = current;
+        releasing = false;
+        e.subLevel[slot] = 0;
+        return "Man Override: fader " + (slot + 1) + " finishes Cue " + DeskEngine.cueName(current);
+    }
+
     /** Assert: the list takes every channel it holds again (its latest move, whatever the others did since). */
     public String assertNow(DeskEngine e, long stamp) {
         int n = 0;

@@ -12,6 +12,24 @@ final class Extra {
     }
 
     static {
+        k("REPLACE", "Replace\nWith", "Replace With: swaps values or references across a range. Beam Palette 1 Thru 5 Iris 50 Replace With 25; Cue 1 Thru 9 Chan 1 Thru 7 At CP 5 Replace With CP 3; Effect 1 Replace With Effect 2; Group 1 Thru 3 Chan 5 Replace With Chan 9.", "Effect 1 Replace With Effect 2 Enter");
+        k("CLRFILT", "Clear\nFilters", "Clear Filters: with Filter held, takes every record filter off so all parameters record again.", "Filter Clear Filters");
+        k("STAGECLR", "Clear\nStaging", "Clear Staging: Shift & Stage empties the Staging Mode buffer.", "Shift Stage");
+        k("EARLIEST", "Earliest", "Earliest: Mark Earliest marks a channel in the cue after the last one that took its intensity to 0, so the lights move as early as they can.", "1 Mark Earliest Enter");
+        k("EARLIESTM", "Earliest\nM", "Earliest M: marks in the earliest cue in the dark run that already carries a mark flag; with none it acts as Earliest.", "1 Mark Earliest M Enter");
+        k("EMERGMARK", "Emergency\nMark", "Emergency Mark: with Earliest M and no mark flag, sets one (Setup Earliest) or leaves a broken mark (Latest).", "1 Mark Earliest M Emergency Mark Enter");
+        k("AUTOMARKOFF", "AutoMark\nOff", "AutoMark Off: this cue does not AutoMark; its moves happen live (shown D). Only offered while AutoMark is on in Setup.", "Cue 4 AutoMark Off Enter");
+        k("MANOVR", "Man\nOverride", "Man Override: then a fader's Load freezes the fade on that fader and the fader finishes it by hand.", "Man Override, then Load");
+        k("QTRACKM", "Track", "Track: channels whose values only track through the playing cue.", "Query Track Enter");
+        k("QUPMOVE", "Up\nMoves", "Up Moves: channels the playing cue brings up.", "Query Up Moves Enter");
+        k("QDOWNMOVE", "Down\nMoves", "Down Moves: channels the playing cue takes down.", "Query Down Moves Enter");
+        k("QLIVEMOVE", "Live\nMoves", "Live Moves: channels that move parameters while lit in the playing cue.", "Query Live Moves Enter");
+        k("QDARKMOVE", "Dark\nMoves", "Dark Moves: channels that move parameters while at 0 in the playing cue.", "Query Dark Moves Enter");
+        k("QAUTOBLK", "Autoblock", "Autoblock: channels the playing cue holds with an AutoBlock.", "Query Autoblock Enter");
+        k("QMARKING", "Marking", "Marking: channels that are marked for a later cue.", "Query Marking Enter");
+        k("QBROKEN", "Broken\nMark", "Broken Mark: channels with a mark that could not be kept.", "Query Broken Mark Enter");
+        k("QGEL", "Gel", "Gel: channels whose colour came from a gel and still is.", "Query Gel Enter");
+        k("QKEYWORDS", "Keywords", "Keywords: channels that have any of the ten text fields filled in.", "Query Keywords Enter");
         k("BREAKNEST", "Break\nNested", "Break Nested: Update of a preset takes the values out of the palettes nested in it.", "Update Preset 3 Break Nested Enter");
         k("DISCRETE", "Discrete", "Discrete: gives the selected channels their own copy of the data of a By Type palette's leader channel.", "CP 3 Discrete Enter");
         k("CLEANUP", "Cleanup", "Cleanup: removes the discrete data of a By Type palette that equals the leader channel's.", "CP 3 Cleanup Enter");

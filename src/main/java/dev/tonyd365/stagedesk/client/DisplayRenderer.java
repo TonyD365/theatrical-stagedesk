@@ -621,6 +621,12 @@ final class DisplayRenderer {
                 rect(cx - w / 2, cx + w / 2, s1 - 0.7 * z - 0.1, s1 - 0.7 * z - 0.05, 0xFFFFFFFF);
             }
         }
+        int sg = e.stagedLevel(ch);
+        if (sg != DeskEngine.STG_NONE) {
+            // Staging Mode: the staged value in orange over the live one
+            rl(1, x0 + 0.08, x1 - 0.08, Math.max(s0 + 0.08, s1 - 1.22 * z), s1 - 0.62 * z, 0x000000);
+            textC(sg < 0 ? "" : sg >= 100 ? "FL" : Integer.toString(sg), x0, x1, s1 - 0.7 * z, 0.55 * z, 0xFFF08A20);
+        }
         int pv = e.previewLevel(ch);
         if (pv > 0 || pv == 0 && data) {
             text(pv >= 100 ? "FL" : Integer.toString(pv), x0 + 0.15, s1 - 0.7 * z, 0.38 * z, 0xFF58B8E8); // {Preview}: another cue's intensity under the live value
@@ -1815,7 +1821,7 @@ final class DisplayRenderer {
             int i = (Integer) b.data;
             double w = b.x1 - b.x0;
             String k = sk[i];
-            boolean on = k.equals("PATCH") && e.patchMode || k.equals("HILITE") && e.highlight
+            boolean on = e.softOn(k) || k.equals("PATCH") && e.patchMode || k.equals("HILITE") && e.highlight
                     || k.equals("BLIND") && e.blind || k.equals("FORMAT") && e.format;
             double sb = SOFT_S0 + DeskLayout.FB_H;
             frame(b.x0 + 0.15, b.x1 - 0.15, sb, sb + SOFT_S1 - SOFT_S0 - 0.1, on ? 0xF0A030 : 0x3A3B3E, on ? 0x3A2810 : 0x141518);

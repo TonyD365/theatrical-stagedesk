@@ -280,7 +280,7 @@ A 是左边的手柄,B 是右边的。它们配合起来是一个分体式交叉
 | --- | --- |
 | Patch | 与 `Address Patch` 键相同。 |
 | High | 切换 Highlight(选区到 Highlight 电平,Setup 默认 100 %;Next / Last 列表的其余通道在 Lowlight 预设,Setup 默认无;Setup 还有 Highlight Rem Dim,作用于未选中的通道)。在 Highlight 中再按一次即退出,不用按 Enter。 |
-| Release | 仅 Blind:把选中通道的数据从 Blind 的 cue 或目标里移除(Live 里:`Error: Release is a Blind function`)。 |
+| Release | 仅 Blind:把选中通道的数据从 Blind 的 cue 或目标里移除(Live 里用于 Release & Load:先按它,再按推子的 Load)。 |
 | Home | `1 Home Enter` 让参数归位(不动强度)。 |
 | Univ-, Univ+ | 选择 DMX universe(1-64)。Patch 和 Output Viewer 显示页随之变化。 |
 | Format, Blind, Live | 与同名的台面按键相同。 |

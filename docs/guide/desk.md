@@ -313,7 +313,7 @@ same as the deck key.
 | --- | --- |
 | Patch | Same as the `Address Patch` key. |
 | High | Toggles Highlight (selection at the Highlight level, Setup 100 %; the rest of a Next / Last list at the Lowlight preset, Setup, none by default; Setup also has Highlight Rem Dim for the channels not selected). Pressing it again leaves Highlight with no Enter. |
-| Release | Blind only: takes the selected channels' data out of the Blind cue or target (in Live: `Error: Release is a Blind function`). |
+| Release | Blind only: takes the selected channels' data out of the Blind cue or target (in Live it is the Release in Release & Load: press it, then a fader's Load). |
 | Home | `1 Home Enter` takes parameters to home (never the intensity). |
 | Univ-, Univ+ | Choose the DMX universe (1-64). The Patch and Output Viewer displays follow it. |
 | Format, Blind, Live | As the deck keys of the same names. |

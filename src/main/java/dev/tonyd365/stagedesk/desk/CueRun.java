@@ -129,10 +129,13 @@ final class CueRun {
     static void useMarks(DeskEngine e, Fades f, TreeMap<Integer, DeskEngine.Cue> cues, int key) {
         DeskEngine.Cue c = cues.get(key);
         for (int ch = 0; ch < CH; ch++) {
-            if (!(c.mark || c.markCh[ch] || e.autoMark) || f.out[ch] > 0 || e.trackedLevel(cues, key, ch) <= 0) {
+            if (!(c.mark || c.markCh[ch] || e.autoMark && !c.autoMarkOff) || f.out[ch] > 0 || e.trackedLevel(cues, key, ch) <= 0) {
                 continue;
             }
             for (int q = 0; q < NP; q++) {
+                if (c.markMask[ch] != 0 && (c.markMask[ch] & (1 << (q + 1))) == 0) {
+                    continue; // a per-parameter mark: the other parameters move live
+                }
                 f.snapP(ch, q, e.trackedParam(cues, key, ch, q));
             }
         }
@@ -147,12 +150,16 @@ final class CueRun {
         if (next == null) {
             return;
         }
+        refMarks(e, f, cues, current);
         DeskEngine.Cue nc = cues.get(next);
         for (int ch = 0; ch < CH; ch++) {
-            if (!(nc.mark || nc.markCh[ch] || e.autoMark) || f.out[ch] > 0 || f.fadingI(ch) || e.trackedLevel(cues, next, ch) <= 0) {
+            if (!(nc.mark || nc.markCh[ch] || e.autoMark && !nc.autoMarkOff) || f.out[ch] > 0 || f.fadingI(ch) || e.trackedLevel(cues, next, ch) <= 0) {
                 continue;
             }
             for (int q = 0; q < NP; q++) {
+                if (nc.markMask[ch] != 0 && (nc.markMask[ch] & (1 << (q + 1))) == 0) {
+                    continue; // a per-parameter mark: the other parameters move live
+                }
                 float tp = e.trackedParam(cues, next, ch, q);
                 if (Math.abs(f.targetP(ch, q) - tp) <= 0.001F) {
                     continue;
@@ -164,6 +171,34 @@ final class CueRun {
                     tenths = tenths * 100 / nc.rate;
                 }
                 f.moveP(ch, q, tp, 0, tenths * 2);
+            }
+        }
+    }
+
+    /**
+     * Reference marks that name this cue ({@code [chans] Mark Cue n}, Mark Earliest): a later source cue holds the channel's
+     * markCue = this cue, so the channel's parameters move to the source cue's values while this cue has finished and the channel is dark.
+     */
+    static void refMarks(DeskEngine e, Fades f, TreeMap<Integer, DeskEngine.Cue> cues, int current) {
+        for (var en : cues.tailMap(current, false).entrySet()) {
+            DeskEngine.Cue sc = en.getValue();
+            for (int ch = 0; ch < CH; ch++) {
+                if (sc.markCue[ch] != current || f.out[ch] > 0 || f.fadingI(ch) || e.trackedLevel(cues, en.getKey(), ch) <= 0) {
+                    continue;
+                }
+                for (int q = 0; q < NP; q++) {
+                    if (sc.markMask[ch] != 0 && (sc.markMask[ch] & (1 << (q + 1))) == 0) {
+                        continue;
+                    }
+                    float tp = e.trackedParam(cues, en.getKey(), ch, q);
+                    if (Math.abs(f.targetP(ch, q) - tp) <= 0.001F) {
+                        continue;
+                    }
+                    int cat = DeskEngine.category(q);
+                    int ct = cat == 0 ? sc.ftime : cat == 1 ? sc.ctime : sc.btime;
+                    int tenths = e.markTime > 0 ? e.markTime : ct >= 0 ? ct : sc.up;
+                    f.moveP(ch, q, tp, 0, tenths * 2);
+                }
             }
         }
     }

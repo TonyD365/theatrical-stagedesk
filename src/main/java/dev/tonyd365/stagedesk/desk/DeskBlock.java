@@ -562,6 +562,11 @@ public class DeskBlock extends BaseEntityBlock {
                     be.changed();
                     return;
                 }
+                // [Off] / [Release] / {Man Override} then Load, [Shift] & Load, [Escape] & Load (Eos p.645)
+                if (sl >= 0 && e.tokens.isEmpty() && e.faderLoadAction(sl)) {
+                    be.changed();
+                    return;
+                }
                 if (sl >= 0 && e.shift && e.faderMap[sl] != sl && e.fpb[sl] == null) {
                     e.shift = false;
                     e.faderMap[sl] = sl; // Shift & Load takes the loaded content off the fader again

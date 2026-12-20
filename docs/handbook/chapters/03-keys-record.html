@@ -224,6 +224,22 @@ Cue 5 Intensity Block Enter intensity only</pre>
 <pre class="cmd">Cue 5 Mark Enter
 1 1 Thru 1 2 Mark Enter      recorded with the next cue</pre>
 <p>The PSD shows <code>M</code> for marked cues, and channel marks show <code>M</code> in Live. Recording the next cue stores the channel flag and clears the manual one. Press again to remove it. If a light still travels visibly, check that it was at 0 in the cue before.</p>
+<p>Mark variants (softkeys after the channels and <kbd>Mark</kbd>): <code>Earliest</code> marks the channels in the cue after the last one that took their intensity to 0; <code>Earliest M</code> marks in the earliest cue of that dark run that already has a mark flag, or as Earliest when none does; <code>Emergency Mark</code> sets a flag there when there is none (Setup &gt; Record Defaults &gt; Emergency Mark = Earliest) or leaves a broken mark in the cue before (Latest). <code>1 Mark Cue 3</code> marks in cue 3. With a category before Mark, <code>1 Thru 10 Focus Mark</code>, only those parameters mark and the others move live. On a cue, <code>Cue 4 AutoMark Off</code> lets its moves happen live while AutoMark is on in Setup. In Blind these go straight into the blind cue.</p>
+<pre class="cmd">1 Mark Earliest Enter
+Record Cue 5 Enter
+1 Mark Earliest M Emergency Mark Enter</pre>
+
+<h3><kbd>Filter</kbd></h3>
+<p>Record Filters limit what Record, Record Only and Update store. Press <kbd>Filter</kbd> (a toggle on the deck), then tap a parameter category (Intensity, Focus, Color, Beam, Shutter) or one parameter button in the CIA; it lights and the message reads <code>Filter On: Focus</code>. Tap again to remove it; <code>Clear Filters</code> removes all. Press <kbd>Filter</kbd> again to finish. Cues, presets and palettes then keep only the filtered parameters. No filter and all filters mean the same: everything records. Recall From is not filtered. Chan and Param filters on faders are not in this version.</p>
+
+<h3>Replace With</h3>
+<p>The <code>Replace With</code> softkey (last page of the default softkeys, in the palette, Group List and Cue pages) swaps values or references across a range:</p>
+<pre class="cmd">Beam Palette 1 Thru 5 Iris 50 Replace With 25 Enter
+Preset 1 Thru 5 Chan 1 Thru 4 Iris 50 Replace With 25 Enter
+Cue 1 Thru 9 Chan 1 Thru 7 At CP 5 Replace With CP 3 Enter
+Effect 1 Replace With Effect 2 Enter
+Group 1 Thru 3 Chan 5 Replace With Chan 9 Enter</pre>
+<p>The message says how many values or references changed. A cue takes the new palette's value with the reference; where the new palette holds nothing, the old value stays and loses its reference. Effect replace covers cues, cue stops, subs, presets and effects running now.</p>
 
 <h3><kbd>Q Only / Track</kbd></h3>
 <p>Third group, fourth row, third key. On an empty line it flips the desk between <code>Tracking</code> and <code>Cue Only</code>, and the message and the top of the Live Table say which. With something typed it adds <code>Cue Only</code>, which reverses the mode for that one command.</p>

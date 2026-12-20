@@ -461,6 +461,11 @@ public final class DeskEngine {
         public final TreeMap<Integer, int[]> parts = new TreeMap<>();
         /** Palette references of the stored values (as {@link DeskEngine#progRef}), -1 none. */
         public final int[] refs = newRefs();
+        /** Eos {AutoMark Off} (the cue lets its moves happen live although AutoMark is on) and a broken mark (an Emergency Mark that
+         * found no mark flag: shown "x"); per source channel the cue it marks in (-1 none) and the parameters it marks (bitOf, 0 all). */
+        public boolean autoMarkOff, markBroken;
+        public final int[] markCue = newMinus(CHANNELS);
+        public final int[] markMask = new int[CHANNELS];
         /** Move instructions: which levels / parameters this cue sets; the rest track from earlier cues. */
         public final boolean[] expl = new boolean[CHANNELS];
         public final boolean[] explP = new boolean[CHANNELS * NP];
@@ -525,6 +530,10 @@ public final class DeskEngine {
             parts.clear();
             o.parts.forEach((k, v) -> parts.put(k, v.clone()));
             System.arraycopy(o.refs, 0, refs, 0, refs.length);
+            autoMarkOff = o.autoMarkOff;
+            markBroken = o.markBroken;
+            System.arraycopy(o.markCue, 0, markCue, 0, CHANNELS);
+            System.arraycopy(o.markMask, 0, markMask, 0, CHANNELS);
         }
 
         /** The PSD FX column: the first effect the cue runs ("+" more), then "STOP n" / "STOP" for the ones it stops. */
@@ -2755,6 +2764,7 @@ public final class DeskEngine {
         recordConfirm = deleteConfirm = true;
         autoPlayback = breakNested = updateLastRef = true;
         recFxInPresets = intCueOnly = false;
+        emergencyEarliest = false;
         updateMode = 0;
         refLabels = groupBy5 = highContrast = true;
         psdCountdown = false;
@@ -2783,7 +2793,7 @@ public final class DeskEngine {
         {"updateMode", "User", "Record Defaults: Update Mode"},
         {"autoPlayback", "User", "Record Defaults: Auto Playback"}, {"recFxInPresets", "User", "Record Defaults: Record Effects In Presets"},
         {"breakNested", "User", "Record Defaults: Break Nested"}, {"updateLastRef", "User", "Record Defaults: Update Last Ref"},
-        {"intCueOnly", "User", "Record Defaults: Intensity Cue Only"},
+        {"intCueOnly", "User", "Record Defaults: Intensity Cue Only"}, {"emergencyEarliest", "User", "Record Defaults: Emergency Mark"},
         {"refLabels", "User", "Displays: Show Reference Labels"}, {"psdCountdown", "User", "Displays: PSD Time Countdown"},
         {"preserveBlind", "User", "Displays: Preserve Blind Cue"}, {"blindNextTarget", "User", "Displays: Blind Next/Last Affects Target"},
         {"popupMagic", "User", "Displays: Popup Magic Sheet"}, {"popNavLock", "User", "Displays: Popup Nav Lock"},
@@ -2824,6 +2834,7 @@ public final class DeskEngine {
             case "breakNested" -> breakNested ? "Yes" : "No";
             case "updateLastRef" -> updateLastRef ? "Yes" : "No";
             case "intCueOnly" -> intCueOnly ? "Yes" : "No";
+            case "emergencyEarliest" -> emergencyEarliest ? "Earliest" : "Latest";
             case "track" -> trackMode ? "Yes" : "No";
             case "refLabels" -> refLabels ? "Yes" : "No";
             case "psdCountdown" -> psdCountdown ? "Yes" : "No";
@@ -2871,6 +2882,7 @@ public final class DeskEngine {
             case "breakNested" -> breakNested = !breakNested;
             case "updateLastRef" -> updateLastRef = !updateLastRef;
             case "intCueOnly" -> intCueOnly = !intCueOnly;
+            case "emergencyEarliest" -> emergencyEarliest = !emergencyEarliest;
             case "track" -> trackMode = !trackMode;
             case "refLabels" -> refLabels = !refLabels;
             case "psdCountdown" -> psdCountdown = !psdCountdown;
@@ -8638,6 +8650,9 @@ public final class DeskEngine {
             }
             sb.append(label(t));
         }
+        if (staging) {
+            sb.append(sb.isEmpty() ? "" : " ").append("Staging Mode");
+        }
         return sb.toString();
     }
 
@@ -8794,7 +8809,11 @@ public final class DeskEngine {
 
     /** Presses one key of the command keypad, the screens' softkeys or the playback. */
     public void key(String k) {
-        key0(k);
+        if (staging && !inStage && labelTarget.isEmpty() && !blind) {
+            stagedKey(k);
+        } else {
+            key0(k);
+        }
         linkAbout();
     }
 
@@ -8827,9 +8846,13 @@ public final class DeskEngine {
                 case "UPDATE" -> "QUICKSAVE";
                 case "AT" -> "LASTCHANS";
                 case "TAB" -> "CLEARTABS";
+                case "STAGE" -> "STAGECLR";
                 case "FLEXI" -> "FLEXIALL";
                 default -> k;
             };
+        }
+        if (gap2Key(k)) {
+            return;
         }
         if (tempLoad >= 0) {
             if (k.equals("ENTER")) {
@@ -10351,6 +10374,10 @@ public final class DeskEngine {
                 // Cue n / Partition [p], Cue n / Solo Mode, Record Partition p (Cue List Index)
             } else if (iconCommand(t)) {
                 // Group n Icon k (G6)
+            } else if (t.contains("REPLACE") && replaceCommand(t)) {
+                // {Replace With}: palettes, presets, cues, effects, groups
+            } else if (markCommand(t)) {
+                // [chans] [params] Mark Earliest / Earliest M / Cue n (Eos p.605)
             } else if (msCommand(t)) {
                 // Magic Sheet n, object looks, Quick Layout (K1-K3)
             } else if (textCommand(t)) {
@@ -10610,6 +10637,9 @@ public final class DeskEngine {
                         progAssert[ch] = !progAssert[ch];
                     } else {
                         progMark[ch] = !progMark[ch];
+                        progMarkMask[ch] = 0;
+                        progMarkTo[ch] = -1;
+                        progMarkEmg[ch] = false;
                     }
                 }
                 selection = sel;
@@ -13640,6 +13670,10 @@ public final class DeskEngine {
                     c.mark = !c.mark;
                     i++;
                 }
+                case "AUTOMARKOFF" -> {
+                    c.autoMarkOff = !c.autoMarkOff;
+                    i++;
+                }
                 case "PREHEAT" -> {
                     c.preheat = !c.preheat;
                     i++;
@@ -13720,6 +13754,9 @@ public final class DeskEngine {
     private boolean storeTakes(int q) {
         if (curStoreCh >= 0 && (nullP[curStoreCh] & bitOf(q)) != 0) {
             return false; // {Make Null} on this parameter: Record leaves it out
+        }
+        if (recFilter != 0 && (recFilter & bitOf(q)) == 0) {
+            return false; // Record Filters: this parameter is not in the filter, it is not stored
         }
         boolean sel = (storeCats == -1 && storeParamSel == null) || (storeCats & catBit(q)) != 0 || storeParamSel != null && storeParamSel[q + 1];
         boolean excl = (storeExclCats & catBit(q)) != 0 || storeParamExcl != null && storeParamExcl[q + 1];
@@ -13813,8 +13850,11 @@ public final class DeskEngine {
                     progAssert[ch] = false;
                 }
                 if (progMark[ch]) {
-                    c.markCh[ch] = true;
+                    applyMark(cues, key, c, ch, progMarkMask[ch], progMarkTo[ch], progMarkEmg[ch]);
                     progMark[ch] = false;
+                    progMarkMask[ch] = 0;
+                    progMarkTo[ch] = -1;
+                    progMarkEmg[ch] = false;
                 }
                 if (progPath[ch] != 0) {
                     c.chPath.put(ch, progPath[ch]);
@@ -14522,6 +14562,8 @@ public final class DeskEngine {
         tag.putIntArray("preheat", preheat);
         tag.putInt("updateMode", updateMode);
         tag.putIntArray("recDef", new int[] {autoPlayback ? 1 : 0, recFxInPresets ? 1 : 0, breakNested ? 1 : 0, updateLastRef ? 1 : 0, intCueOnly ? 1 : 0});
+        tag.putInt("recFilter", recFilter);
+        tag.putBoolean("emgEarliest", emergencyEarliest);
         tag.putInt("psdFormat", psdFormat);
         tag.putInt("psdFaderPage", psdFaderPage);
         tag.putBoolean("psdCountdown", psdCountdown);
@@ -14727,6 +14769,14 @@ public final class DeskEngine {
                 putSparse(c, "chTime", q.chTime, -1);
                 c.putByteArray("assertCh", bits(q.assertCh));
                 c.putByteArray("markCh", bits(q.markCh));
+                if (q.autoMarkOff) {
+                    c.putBoolean("amOff", true);
+                }
+                if (q.markBroken) {
+                    c.putBoolean("mBroken", true);
+                }
+                putSparse(c, "markCue", q.markCue, -1);
+                putSparse(c, "markMask", q.markMask, 0);
                 c.putString("scene", q.scene);
                 if (q.alert >= 0) {
                     c.putInt("alert", q.alert);
@@ -15083,6 +15133,8 @@ public final class DeskEngine {
         breakNested = rd.length != 5 || rd[2] != 0;
         updateLastRef = rd.length != 5 || rd[3] != 0;
         intCueOnly = rd.length == 5 && rd[4] != 0;
+        recFilter = tag.getInt("recFilter");
+        emergencyEarliest = tag.getBoolean("emgEarliest");
         psdFormat = Math.max(0, Math.min(PSD_FORMATS.length - 1, tag.getInt("psdFormat")));
         psdFaderPage = Math.max(0, Math.min(3, tag.getInt("psdFaderPage")));
         psdCountdown = tag.getBoolean("psdCountdown");
@@ -15410,6 +15462,10 @@ public final class DeskEngine {
                         getSparse(c, "chTime", cue.chTime, -1);
                         unbits(c.getByteArray("assertCh"), cue.assertCh);
                         unbits(c.getByteArray("markCh"), cue.markCh);
+                        cue.autoMarkOff = c.getBoolean("amOff");
+                        cue.markBroken = c.getBoolean("mBroken");
+                        getSparse(c, "markCue", cue.markCue, -1);
+                        getSparse(c, "markMask", cue.markMask, 0);
                         cue.scene = c.getString("scene");
                         cue.alert = c.contains("alert") ? c.getInt("alert") : -1;
                         for (net.minecraft.nbt.Tag ft : c.getList("fxRuns", Tag.TAG_INT_ARRAY)) {
@@ -15692,7 +15748,9 @@ public final class DeskEngine {
     }
 
     private static boolean isCondition(String x) {
-        return java.util.Set.of("FULL", "OUT", "CUE", "GROUP", "SUB", "PARK", "CAPTURE", "MARK", "ASSERT", "EFFECT", "BLOCK", "PART", "AT", "UNPATCH").contains(x) || palKind(x) >= 0;
+        return java.util.Set.of("FULL", "OUT", "CUE", "GROUP", "SUB", "PARK", "CAPTURE", "MARK", "ASSERT", "EFFECT", "BLOCK", "PART", "AT", "UNPATCH",
+                "MOVESONLY", "QTRACKM", "QUPMOVE", "QDOWNMOVE", "QLIVEMOVE", "QDARKMOVE", "QAUTOBLK", "TIME", "DELAY", "QMARKING", "QBROKEN", "QGEL",
+                "QKEYWORDS", "TEXTK", "TYPE").contains(x) || palKind(x) >= 0;
     }
 
     /** The channels one simple condition selects (not narrowed by the line's own channel list when {@code raw}). */
@@ -15730,6 +15788,11 @@ public final class DeskEngine {
                 case "ASSERT" -> progAssert[ch];
                 case "BLOCK" -> playCue() != null && playCue().autoBlk[c * (NP + 1)];
                 case "PART" -> chParts.containsKey(c);
+                case "MOVESONLY", "QTRACKM", "QUPMOVE", "QDOWNMOVE", "QLIVEMOVE", "QDARKMOVE", "QAUTOBLK", "TIME", "DELAY", "QMARKING", "QBROKEN" -> queryCue(what, ch);
+                case "QGEL" -> gelFlag(ch);
+                case "QKEYWORDS" -> anyText(ch, -1);
+                case "TEXTK" -> anyText(ch, n);
+                case "TYPE" -> n >= 0 ? type[ch] == n && patch[ch] > 0 : patch[ch] > 0;
                 case "EFFECT" -> fx.running.stream().anyMatch(r -> r.effect() == c ? false : r.effect() == c) || fx.running.stream().anyMatch(r -> (n < 0 || r.effect() == n) && contains(r.chans(), c));
                 default -> pk >= 0 && palettes.get(what).containsKey(n) && java.util.Arrays.stream(PAL_PARAMS[pk]).anyMatch(q -> palettes.get(what).get(n)[palSlot(c, q)] >= 0);
             };
@@ -15834,7 +15897,7 @@ public final class DeskEngine {
     /** {@code [Chan] Text n Enter}: the label keyboard opens for the text field n (1-10) of one channel. */
     private boolean textCommand(List<String> t) {
         int ti = t.indexOf("TEXTK");
-        if (ti < 0) {
+        if (ti < 0 || t.contains("QUERY")) {
             return false;
         }
         if (ti + 2 > t.size() || !t.subList(ti + 1, t.size()).stream().allMatch(DeskEngine::isNumber)) {
@@ -16114,5 +16177,794 @@ public final class DeskEngine {
 
     private static void copy(int[] from, int[] to) {
         System.arraycopy(from, 0, to, 0, Math.min(from.length, to.length));
+    }
+
+    // ======================= Eos gap batch 2 =======================
+
+    private static int[] fillArr(int n, int v) {
+        int[] a = new int[n];
+        Arrays.fill(a, v);
+        return a;
+    }
+
+    private static int[][] fillArr2(int n, int m, int v) {
+        int[][] a = new int[n][];
+        for (int i = 0; i < n; i++) {
+            a[i] = fillArr(m, v);
+        }
+        return a;
+    }
+
+    /** Record Filters (Eos p.591): the parameters that Record, Record Only and Update may store, as bitOf masks (0: none set, so all
+     * parameters record). {@link #filterMode} is the {Filter} key held: the category and parameter keys then set filters. */
+    public int recFilter;
+    public boolean filterMode;
+    /** Setup > Record Defaults > Emergency Mark: Latest (false, a broken mark) or Earliest (true, a mark flag on the earliest cue). */
+    public boolean emergencyEarliest;
+    /** [Off], [Release] or {Man Override} pressed, waiting for a fader's Load button ("" none). */
+    public String loadMod = "";
+    /** Staging Mode (Eos p.534): manual changes go to a buffer shown in orange until [Copy To] [Enter] commits them. */
+    public boolean staging;
+    public static final int STG_NONE = -2;
+    private final int[] stgI = fillArr(CHANNELS, STG_NONE);
+    private final int[][] stgP = fillArr2(CHANNELS, NP, STG_NONE);
+    private final int[][] stgRef = fillArr2(CHANNELS, NP + 1, STG_NONE);
+    private boolean inStage;
+    /** Manual mark instructions waiting for the next record: the parameters ({@code bitOf}, 0 all), where to mark to (-1 the
+     * nearest mark flag, a cue key, MK_EARLIEST, MK_EARLIEST_M) and Emergency Mark. */
+    private final int[] progMarkMask = new int[CHANNELS];
+    private final int[] progMarkTo = fillArr(CHANNELS, -1);
+    private final boolean[] progMarkEmg = new boolean[CHANNELS];
+    private static final int MK_EARLIEST = -2, MK_EARLIEST_M = -3;
+
+    private int filterBits(String k) {
+        return switch (k) {
+            case "CATINT", "IP" -> 1;
+            case "CATFOCUS", "FP" -> catMask(0);
+            case "CATCOLOR", "CP" -> catMask(1);
+            case "CATBEAM", "BP" -> catMask(2);
+            case "CATSHUTTER" -> {
+                int m = 0;
+                for (int q : ENC_PARAMS[3]) {
+                    m |= bitOf(q);
+                }
+                yield m;
+            }
+            default -> k.startsWith("PARAM") ? bitOf(Integer.parseInt(k.substring(5))) : 0;
+        };
+    }
+
+    /** The record filters in words ("Intensity, Focus, Zoom"), "" when none is set. */
+    public String filterText() {
+        if (recFilter == 0) {
+            return "";
+        }
+        List<String> n = new ArrayList<>();
+        int rest = recFilter;
+        if ((rest & 1) != 0) {
+            n.add("Intensity");
+            rest &= ~1;
+        }
+        String[] cn = {"Focus", "Color", "Beam"};
+        for (int c = 0; c < 3; c++) {
+            int m = catMask(c);
+            if ((rest & m) == m) {
+                n.add(cn[c]);
+                rest &= ~m;
+            }
+        }
+        for (int q = 0; q < NP; q++) {
+            if ((rest & bitOf(q)) != 0) {
+                n.add(PARAMS[q]);
+            }
+        }
+        return String.join(", ", n);
+    }
+
+    /** A softkey drawn lit: a record filter that is on, while {Filter} is held. */
+    public boolean softOn(String k) {
+        int b = filterBits(k);
+        return filterMode && b != 0 && (recFilter & b) == b;
+    }
+
+    /** Keys of this batch that act before the normal key handling; true when the key was taken. */
+    private boolean gap2Key(String k) {
+        boolean arm = k.equals("OFF") || k.equals("MANOVR") || k.equals("REL") && !blind && tokens.isEmpty();
+        if (!arm && !k.equals("SHIFT") && !loadMod.isEmpty()) {
+            loadMod = "";
+        }
+        if (k.equals("FILTER")) {
+            filterMode = !filterMode;
+            message = filterMode ? "Filter: tap a category or a parameter, Filter again to finish" + (recFilter == 0 ? "" : " (on: " + filterText() + ")")
+                    : recFilter == 0 ? "Filters off: every parameter records" : "Filter On: " + filterText();
+            return true;
+        }
+        if (filterMode) {
+            int b = filterBits(k);
+            if (k.equals("CLRFILT")) {
+                recFilter = 0;
+                message = "Filters cleared: every parameter records";
+                return true;
+            }
+            if (k.equals("ESC")) {
+                filterMode = false;
+                message = recFilter == 0 ? "Filters off" : "Filter On: " + filterText();
+                return true;
+            }
+            if (b != 0) {
+                recFilter = (recFilter & b) == b ? recFilter & ~b : recFilter | b;
+                message = recFilter == 0 ? "Filters off" : "Filter On: " + filterText();
+                return true;
+            }
+            filterMode = false; // any other key lets go of {Filter}
+        }
+        if (arm) {
+            loadMod = loadMod.equals(k) ? "" : k;
+            message = loadMod.isEmpty() ? "" : (k.equals("OFF") ? "Off" : k.equals("REL") ? "Release" : "Man Override") + ": press a fader's Load";
+            return true;
+        }
+        switch (k) {
+            case "SPREAD" -> {
+                if (fxEdit >= 0 && fx.effects.get(fxEdit) != null) {
+                    fx.effects.get(fxEdit).grouping = 0;
+                    message = "Effect " + fxEdit + ": Grouping Spread";
+                } else {
+                    message = "Spread: open an Absolute or Relative effect and press it for Grouping Spread";
+                }
+                return true;
+            }
+            case "SYSTEM" -> {
+                displays.openCia();
+                message = "System: Browser > Setup";
+                return true;
+            }
+            case "STAGE" -> {
+                if (blind) {
+                    message = "Staging Mode works in Live in this version";
+                    return true;
+                }
+                staging = !staging;
+                tokens.clear();
+                message = staging ? "Staging Mode: changes show in orange, [Copy To] [Enter] commits" + (stagedCount() > 0 ? " (buffer: " + stagedCount() + " ch)" : "")
+                        : stagedCount() > 0 ? "Staging Mode off, " + stagedCount() + " ch kept in the buffer" : "Staging Mode off";
+                return true;
+            }
+            case "STAGECLR" -> {
+                clearStaging();
+                message = "Staging buffer cleared";
+                return true;
+            }
+            default -> {
+                return false;
+            }
+        }
+    }
+
+    // ---- playback keys ----
+
+    /** A fader's Load button: [Off] / [Release] / {Man Override} pressed first, or [Shift] or [Escape] held. False when none is
+     * pending (the button then does what it always did). */
+    public boolean faderLoadAction(int s) {
+        String m = loadMod;
+        if (m.isEmpty() && "ESC".equals(lastKey) && tokens.isEmpty()) {
+            m = "ESC";
+        }
+        boolean content = fpb[s] != null || faderMap[s] != s || subPal.containsKey(s);
+        if (m.isEmpty() && shift && content) {
+            m = "SHIFT";
+        }
+        if (m.isEmpty()) {
+            return false;
+        }
+        loadMod = "";
+        if (m.equals("SHIFT")) {
+            shift = false;
+        }
+        if (m.equals("ESC")) {
+            lastKey = "";
+        }
+        int n = s + 1;
+        switch (m) {
+            case "OFF", "REL" -> {
+                if (fpb[s] != null) {
+                    message = (m.equals("OFF") ? fpb[s].offKeep(this) : fpb[s].off(this, false)) + " (fader " + n + ")";
+                } else {
+                    subLevel[s] = 0;
+                    message = "Fader " + n + ": off";
+                }
+            }
+            case "SHIFT" -> {
+                if (fpb[s] != null) {
+                    fpb[s].off(this, false);
+                    unloadFader(s);
+                } else {
+                    subLevel[s] = 0;
+                    faderMap[s] = s;
+                }
+                message = "Fader " + n + ": released and emptied";
+            }
+            case "ESC" -> {
+                int unmapped = 0;
+                if (fpb[s] != null) {
+                    int l = fpb[s].list;
+                    for (int t = 0; t < SUBS; t++) {
+                        if (fpb[t] != null && fpb[t].list == l) {
+                            fpb[t].off(this, false);
+                            unloadFader(t);
+                            unmapped++;
+                        }
+                    }
+                } else if (faderMap[s] != s) {
+                    int target = faderMap[s];
+                    for (int t = 0; t < FADER_SLOTS; t++) {
+                        if (faderMap[t] == target && t != target) {
+                            faderMap[t] = t;
+                            unmapped++;
+                        }
+                    }
+                    if (subPal.containsKey(target) && !contains(faderMap, target)) {
+                        subPal.remove(target);
+                    }
+                }
+                message = "Escape & Load: " + unmapped + " fader" + (unmapped == 1 ? "" : "s") + " unmapped";
+            }
+            case "MANOVR" -> message = fpb[s] != null ? fpb[s].manOverride(this) : "Man Override: fader " + n + " has no cue list";
+            default -> { }
+        }
+        return true;
+    }
+
+    // ---- Staging Mode ----
+
+    public int stagedCount() {
+        int n = 0;
+        for (int ch = 0; ch < CHANNELS; ch++) {
+            n += stagedAny(ch) ? 1 : 0;
+        }
+        return n;
+    }
+
+    /** The staged intensity of a channel (STG_NONE: nothing staged, -1: staged release). */
+    public int stagedLevel(int ch) {
+        return stgI[ch];
+    }
+
+    /** The staged value of a parameter (STG_NONE: nothing staged). */
+    public int stagedParam(int ch, int q) {
+        return stgP[ch][q];
+    }
+
+    public boolean stagedAny(int ch) {
+        if (stgI[ch] != STG_NONE) {
+            return true;
+        }
+        for (int q = 0; q < NP; q++) {
+            if (stgP[ch][q] != STG_NONE) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void clearStaging() {
+        Arrays.fill(stgI, STG_NONE);
+        for (int ch = 0; ch < CHANNELS; ch++) {
+            Arrays.fill(stgP[ch], STG_NONE);
+            Arrays.fill(stgRef[ch], STG_NONE);
+        }
+    }
+
+    /** One key in Staging Mode: [Copy To] [Enter] commits the buffer; any other key runs with the staged values laid over the
+     * manual ones, and what it changed goes back into the buffer while the real manual values stay as they were. */
+    private void stagedKey(String k) {
+        if (shift && k.equals("STAGE")) {
+            shift = false;
+            clearStaging();
+            message = "Staging buffer cleared";
+            return;
+        }
+        if (k.equals("ENTER") && tokens.equals(List.of("COPY"))) {
+            tokens.clear();
+            int n = 0;
+            for (int ch = 0; ch < CHANNELS; ch++) {
+                if (!stagedAny(ch)) {
+                    continue;
+                }
+                n++;
+                if (stgI[ch] != STG_NONE) {
+                    prog[ch] = stgI[ch];
+                    for (int j = 0; j < 1; j++) {
+                        progRef[ch][0] = stgRef[ch][0] == STG_NONE ? -1 : stgRef[ch][0];
+                    }
+                }
+                for (int q = 0; q < NP; q++) {
+                    if (stgP[ch][q] != STG_NONE) {
+                        progP[ch][q] = stgP[ch][q];
+                        progRef[ch][q + 1] = stgRef[ch][q + 1] == STG_NONE ? -1 : stgRef[ch][q + 1];
+                    }
+                }
+            }
+            clearStaging();
+            message = "Staging Mode: " + n + " ch committed to Live (manual)";
+            return;
+        }
+        if (k.equals("ENTER") && tokens.stream().anyMatch(x -> x.equals("REC") || x.equals("RECONLY") || x.equals("UPDATE") || x.equals("DEL"))) {
+            tokens.clear();
+            message = "Error: not in Staging Mode, press Stage first";
+            return;
+        }
+        int[] rp = prog.clone();
+        int[][] rpp = new int[CHANNELS][];
+        int[][] rr = new int[CHANNELS][];
+        for (int ch = 0; ch < CHANNELS; ch++) {
+            rpp[ch] = progP[ch].clone();
+            rr[ch] = progRef[ch].clone();
+            if (stgI[ch] != STG_NONE) {
+                prog[ch] = stgI[ch];
+                progRef[ch][0] = stgRef[ch][0];
+            }
+            for (int q = 0; q < NP; q++) {
+                if (stgP[ch][q] != STG_NONE) {
+                    progP[ch][q] = stgP[ch][q];
+                    progRef[ch][q + 1] = stgRef[ch][q + 1];
+                }
+            }
+        }
+        inStage = true;
+        try {
+            key0(k);
+        } finally {
+            inStage = false;
+            for (int ch = 0; ch < CHANNELS; ch++) {
+                stgI[ch] = prog[ch] != rp[ch] ? prog[ch] : STG_NONE;
+                stgRef[ch][0] = stgI[ch] != STG_NONE ? progRef[ch][0] : STG_NONE;
+                for (int q = 0; q < NP; q++) {
+                    stgP[ch][q] = progP[ch][q] != rpp[ch][q] ? progP[ch][q] : STG_NONE;
+                    stgRef[ch][q + 1] = stgP[ch][q] != STG_NONE ? progRef[ch][q + 1] : STG_NONE;
+                }
+                prog[ch] = rp[ch];
+                System.arraycopy(rpp[ch], 0, progP[ch], 0, NP);
+                System.arraycopy(rr[ch], 0, progRef[ch], 0, NP + 1);
+            }
+        }
+    }
+
+    // ---- Mark: Earliest, Earliest M, Emergency Mark, per-parameter marks ----
+
+    /**
+     * The cue a channel marks in for {@code Mark Earliest}: the cue after the last one that moved its intensity to 0 (Eos p.605),
+     * or the cue just before the source when that one moved it. -1 when the channel is not dark before the source cue. With {@code m}
+     * ({@code Earliest M}) the earliest cue in that run that already has a mark flag; with {@code emg} and none, Emergency Mark sets
+     * the flag there (Setup Earliest) or leaves a broken mark in the cue before the source (Latest: result is -(key) - 10).
+     */
+    private int earliestMark(TreeMap<Integer, Cue> cs, int src, int ch, boolean m, boolean emg) {
+        Integer prev = cs.lowerKey(src);
+        if (prev == null || trackedLevel(cs, prev, ch) > 0) {
+            return -1;
+        }
+        Integer cur = prev, earliest;
+        while (true) {
+            Integer p = cs.lowerKey(cur);
+            if (p == null) {
+                earliest = cur;
+                break;
+            }
+            if (trackedLevel(cs, p, ch) <= 0) {
+                cur = p;
+                continue;
+            }
+            earliest = cur.equals(prev) ? cur : cs.higherKey(cur);
+            break;
+        }
+        if (!m) {
+            return earliest;
+        }
+        for (var en : cs.subMap(earliest, true, prev, true).entrySet()) {
+            if (en.getValue().mark) {
+                return en.getKey();
+            }
+        }
+        if (!emg) {
+            return earliest;
+        }
+        if (emergencyEarliest) {
+            cs.get(earliest).mark = true;
+            return earliest;
+        }
+        return -prev - 10;
+    }
+
+    /** Puts the mark instruction of channel ch into cue c (the source cue, key src). */
+    private void applyMark(TreeMap<Integer, Cue> cs, int src, Cue c, int ch, int mask, int to, boolean emg) {
+        c.markCh[ch] = true;
+        c.markMask[ch] = mask;
+        c.markCue[ch] = -1;
+        if (to >= 0) {
+            c.markCue[ch] = to;
+        } else if (to == MK_EARLIEST || to == MK_EARLIEST_M) {
+            int r = earliestMark(cs, src, ch, to == MK_EARLIEST_M, emg);
+            if (r <= -10) {
+                c.markCue[ch] = -(r + 10);
+                c.markBroken = true;
+            } else {
+                c.markCue[ch] = r;
+            }
+        }
+    }
+
+    /** {@code [chans] [params] Mark [Earliest | Earliest M | Cue n] [Emergency Mark]}: mark instructions with a place to mark in or
+     * only some parameters. A plain {@code [chans] Mark} (a toggle) stays with the old command. */
+    private boolean markCommand(List<String> t) {
+        int mi = t.indexOf("MARK");
+        if (mi <= 0 || t.contains("REC") || t.contains("RECONLY") || t.contains("AT") || t.contains("UPDATE") || t.contains("COPY")
+                || t.get(0).equals("CUE") || t.get(0).equals("QUERY")) {
+            return false;
+        }
+        List<String> head = new ArrayList<>(t.subList(0, mi));
+        List<String> tail = new ArrayList<>(t.subList(mi + 1, t.size()));
+        int mask = paramMask(head);
+        if (!head.isEmpty() && !selectionTokensOnly(head)) {
+            return false;
+        }
+        int to = -1;
+        boolean emg = false;
+        for (int i = 0; i < tail.size(); i++) {
+            String x = tail.get(i);
+            switch (x) {
+                case "EARLIEST" -> to = MK_EARLIEST;
+                case "EARLIESTM" -> to = MK_EARLIEST_M;
+                case "EMERGMARK" -> emg = true;
+                case "CUE" -> {
+                    if (i + 1 >= tail.size() || !isNumber(tail.get(i + 1))) {
+                        throw new IllegalArgumentException("Mark Cue n");
+                    }
+                    to = cueKey(tail, i + 1);
+                    i++;
+                }
+                default -> {
+                    return false;
+                }
+            }
+        }
+        if (tail.isEmpty() && mask == 0) {
+            return false;
+        }
+        int[] sel = head.isEmpty() ? selection : parseSelection(head);
+        if (sel.length == 0) {
+            throw new IllegalArgumentException("no channels selected");
+        }
+        if (blind) {
+            if (!blindKind.equals("CUE")) {
+                throw new IllegalArgumentException("Mark works on a cue in Blind");
+            }
+            Cue c = blindCues().get(blindKey);
+            if (c == null) {
+                throw new IllegalArgumentException("no cue in Blind");
+            }
+            for (int ch : sel) {
+                applyMark(blindCues(), blindKey, c, ch, mask, to, emg);
+            }
+            message = "Blind: Cue " + blindCueLabel(blindKey) + ": " + sel.length + " ch marked" + markWhere(c, sel[0]);
+            selection = sel;
+            return true;
+        }
+        for (int ch : sel) {
+            progMark[ch] = true;
+            progMarkMask[ch] = mask;
+            progMarkTo[ch] = to;
+            progMarkEmg[ch] = emg;
+        }
+        selection = sel;
+        message = "Mark: " + sel.length + " ch" + (mask != 0 ? " (some parameters)" : "") + (to == MK_EARLIEST ? ", Earliest" : to == MK_EARLIEST_M ? ", Earliest M" : to >= 0 ? ", Cue " + cueLabel(to) : "")
+                + " (recorded with the next cue)";
+        return true;
+    }
+
+    private String markWhere(Cue c, int ch) {
+        return c.markCue[ch] >= 0 ? " in Cue " + cueLabel(c.markCue[ch]) + (c.markBroken ? " (broken mark)" : "") : "";
+    }
+
+
+    // ---- {Replace With} ----
+
+    /** The channels a selection part of a Replace With names (everything when empty); a leading Chan is dropped. */
+    private int[] replaceSel(List<String> part) {
+        List<String> l = new ArrayList<>(part);
+        if (!l.isEmpty() && l.get(0).equals("CHAN")) {
+            l.remove(0);
+        }
+        if (l.isEmpty()) {
+            return null;
+        }
+        return parseSelection(l);
+    }
+
+    /**
+     * Eos {Replace With} (p.567, p.617, p.668): values and references swapped across a range of targets.
+     * <pre>
+     * Beam Palette 1 Thru 5 {Iris} 50 Replace With 25      palettes / presets: a parameter value for another
+     * Cue 1 Thru 9 Chan 1 Thru 7 At CP 5 Replace With CP 3 cues: one palette reference for another
+     * Effect 1 Replace With Effect 2                      every use of an effect (cues, subs, presets, running)
+     * Group 1 Thru 3 Chan 5 Replace With Chan 9           channels in groups
+     * </pre>
+     */
+    private boolean replaceCommand(List<String> t) {
+        int ri = t.indexOf("REPLACE");
+        List<String> a = t.subList(0, ri), b = t.subList(ri + 1, t.size());
+        if (a.isEmpty() || b.isEmpty()) {
+            throw new IllegalArgumentException("Replace With: what with what?");
+        }
+        String w = a.get(0);
+        if (w.equals("EFFECT")) {
+            int from = (int) number(a, 1);
+            int to = (int) number(b, b.get(0).equals("EFFECT") ? 1 : 0);
+            if (!fx.effects.containsKey(to)) {
+                throw new IllegalArgumentException("no effect " + to);
+            }
+            int n = replaceEffect(from, to);
+            message = "Effect " + from + " replaced by Effect " + to + ": " + n + " use" + (n == 1 ? "" : "s");
+            return true;
+        }
+        if (w.equals("GROUP")) {
+            int ci = a.indexOf("CHAN");
+            if (ci < 0) {
+                throw new IllegalArgumentException("Group n Chan c Replace With Chan d");
+            }
+            int g0 = tnum(a, 1), g1 = ci >= 4 && a.get(2).equals("THRU") ? tnum(a, 3) : g0;
+            int[] from = parseSelection(new ArrayList<>(a.subList(ci + 1, a.size())));
+            int[] to = replaceSel(b);
+            if (to == null) {
+                throw new IllegalArgumentException("Replace With which channels?");
+            }
+            int n = 0;
+            for (int g : new ArrayList<>(groups.keySet())) {
+                if (g < Math.min(g0, g1) || g > Math.max(g0, g1)) {
+                    continue;
+                }
+                List<Integer> out = new ArrayList<>();
+                boolean hit = false;
+                for (int ch : groups.get(g)) {
+                    if (contains(from, ch)) {
+                        if (!hit) {
+                            for (int x : to) {
+                                if (!out.contains(x)) {
+                                    out.add(x);
+                                }
+                            }
+                        }
+                        hit = true;
+                    } else if (!out.contains(ch)) {
+                        out.add(ch);
+                    }
+                }
+                if (hit) {
+                    groups.put(g, out.stream().mapToInt(Integer::intValue).toArray());
+                    groupSubs.remove(g);
+                    n++;
+                }
+            }
+            message = "Replaced channels in " + n + " group" + (n == 1 ? "" : "s");
+            return true;
+        }
+        int pk = palKind(w);
+        if (pk >= 0) {
+            if (a.size() < 2 || !isNumber(a.get(1))) {
+                throw new IllegalArgumentException(PAL_NAMES[pk] + " n Thru m, then a parameter and a value");
+            }
+            int lo = tnum(a, 1), hi = lo, i = 2;
+            if (a.size() > 3 && a.get(2).equals("THRU") && isNumber(a.get(3))) {
+                hi = tnum(a, 3);
+                i = 4;
+            }
+            List<String> rest = new ArrayList<>(a.subList(i, a.size()));
+            int pi = -1;
+            for (int j = rest.size() - 1; j >= 0; j--) {
+                if (rest.get(j).startsWith("PARAM") || rest.get(j).equals("CATINT")) {
+                    pi = j;
+                    break;
+                }
+            }
+            if (pi < 0 || pi + 1 >= rest.size() || !isNumber(rest.get(pi + 1)) || !isNumber(b.get(0))) {
+                throw new IllegalArgumentException("{Parameter} value Replace With value");
+            }
+            int q = rest.get(pi).equals("CATINT") ? INT : Integer.parseInt(rest.get(pi).substring(5));
+            int[] sel = replaceSel(rest.subList(0, pi));
+            int vf = q == INT ? (int) number(rest, pi + 1) : unitToPct(q, number(rest, pi + 1));
+            int vt = q == INT ? (int) number(b, 0) : unitToPct(q, number(b, 0));
+            int values = 0, targets = 0;
+            for (var en : palettes.get(PAL_KINDS[pk]).entrySet()) {
+                int n = en.getKey();
+                if (TORDER.compare(n, Math.min(lo, hi)) < 0 || TORDER.compare(n, Math.max(lo, hi)) > 0 || palFlag(pk, n, PAL_LOCKED)) {
+                    continue;
+                }
+                int[] v = en.getValue();
+                int before = values;
+                for (int ch = 0; ch < CHANNELS; ch++) {
+                    if ((sel == null || contains(sel, ch)) && v[palSlot(ch, q)] == vf) {
+                        v[palSlot(ch, q)] = vt;
+                        values++;
+                    }
+                }
+                targets += values > before ? 1 : 0;
+            }
+            message = "Replaced " + values + " value" + (values == 1 ? "" : "s") + " in " + targets + " " + PAL_NAMES[pk] + (targets == 1 ? "" : "s");
+            return true;
+        }
+        if (w.equals("CUE") || blind && blindKind.equals("CUE") && a.contains("AT")) {
+            TreeMap<Integer, Cue> cs;
+            List<Integer> keys = new ArrayList<>();
+            int i = 0;
+            if (w.equals("CUE")) {
+                CueSet set = cueSet(a, 1, true);
+                keys = set.keys();
+                cs = lists.get(set.list());
+                i = set.next();
+            } else {
+                cs = blindCues();
+                keys.add(blindKey);
+            }
+            int at = a.indexOf("AT");
+            if (at < 0 || at + 2 >= a.size() + 0 || palKind(a.get(at + 1)) < 0) {
+                throw new IllegalArgumentException("Cue n Chan c At <palette> n Replace With <palette> m");
+            }
+            int[] sel = replaceSel(a.subList(Math.min(i, at), at));
+            int k1 = palKind(a.get(at + 1)), n1 = tnum(a, at + 2);
+            int k2 = palKind(b.get(0)), n2 = tnum(b, 1);
+            if (k2 < 0 || b.size() < 2) {
+                throw new IllegalArgumentException("Replace With <palette> m");
+            }
+            int[] np = palettes.get(PAL_KINDS[k2]).get(n2);
+            if (np == null) {
+                throw new IllegalArgumentException("no " + PAL_NAMES[k2] + " " + tname(n2));
+            }
+            int moved = 0;
+            for (int key : keys) {
+                Cue c = cs.get(key);
+                if (c == null) {
+                    continue;
+                }
+                for (int ch = 0; ch < CHANNELS; ch++) {
+                    if (sel != null && !contains(sel, ch)) {
+                        continue;
+                    }
+                    for (int slot = 0; slot <= NP; slot++) {
+                        int idx = ch * (NP + 1) + slot;
+                        if (c.refs[idx] != refOf(k1, n1)) {
+                            continue;
+                        }
+                        int nv = np[idx];
+                        if (nv >= 0) {
+                            c.refs[idx] = refOf(k2, n2);
+                            if (slot == 0) {
+                                c.levels[ch] = (byte) nv;
+                            } else {
+                                c.params[ch * NP + slot - 1] = (byte) nv;
+                            }
+                        } else {
+                            c.refs[idx] = -1; // the new palette holds nothing for it: the value stays, the reference goes
+                        }
+                        moved++;
+                    }
+                }
+            }
+            message = "Replaced " + moved + " reference" + (moved == 1 ? "" : "s") + " to " + PAL_NAMES[k1] + " " + tname(n1) + " by " + PAL_NAMES[k2] + " " + tname(n2);
+            return true;
+        }
+        return false;
+    }
+
+    /** Effect {@code from} becomes effect {@code to} wherever it is used (cues, cue stops, subs, presets, what is running now);
+     * overrides are kept. Returns how many uses changed. */
+    private int replaceEffect(int from, int to) {
+        int n = 0;
+        for (TreeMap<Integer, Cue> cs : lists.values()) {
+            for (Cue c : cs.values()) {
+                for (int[] r : c.fxRuns) {
+                    if (r[0] == from) {
+                        r[0] = to;
+                        n++;
+                    }
+                }
+                for (int i = 0; i < c.stopFx.size(); i++) {
+                    if (c.stopFx.get(i) == from) {
+                        c.stopFx.set(i, to);
+                        n++;
+                    }
+                }
+            }
+        }
+        for (List<int[]> l : subFx) {
+            for (int[] r : l) {
+                if (r[0] == from) {
+                    r[0] = to;
+                    n++;
+                }
+            }
+        }
+        for (List<int[]> l : presetFx.values()) {
+            for (int[] r : l) {
+                if (r[0] == from) {
+                    r[0] = to;
+                    n++;
+                }
+            }
+        }
+        for (Effects.Run r : new ArrayList<>(fx.running)) {
+            if (r.effect() == from) {
+                fx.stop(from, r.chans(), r.src());
+                fx.start(to, r.chans(), r.src());
+                n++;
+            }
+        }
+        return n;
+    }
+
+    // ---- Query conditions (Eos p.544) ----
+
+    private boolean anyText(int ch, int n) {
+        for (int k = 1; k <= 10; k++) {
+            if ((n < 0 || n == k) && !chanText(ch, k).isEmpty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The cue-state conditions of a query, read from the cue that is playing (Moves Only, Track, Up / Down / Live / Dark Moves,
+     * Autoblock, Time, Delay, Marking, Broken Mark). */
+    private boolean queryCue(String what, int ch) {
+        Cue c = current >= 0 ? cues.get(current) : null;
+        if (what.equals("QMARKING")) {
+            return markingLater(ch);
+        }
+        if (what.equals("QBROKEN")) {
+            for (Cue q : cues.values()) {
+                if (q.markBroken && q.markCue[ch] >= 0) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        if (what.equals("TIME") && progTime != null) {
+            for (int k = 0; k < 4; k++) {
+                if (progTime[ch * 4 + k] >= 0) {
+                    return true;
+                }
+            }
+        }
+        if (c == null) {
+            return false;
+        }
+        boolean anyP = false;
+        for (int q = 0; q < NP && !anyP; q++) {
+            anyP = c.explP[ch * NP + q];
+        }
+        int lv = trackedLevel(cues, current, ch);
+        Integer pk = cues.lowerKey(current);
+        int prev = pk == null ? 0 : trackedLevel(cues, pk, ch);
+        return switch (what) {
+            case "MOVESONLY" -> c.expl[ch] || anyP;
+            case "QTRACKM" -> !c.expl[ch] && !anyP && lv > 0;
+            case "QUPMOVE" -> c.expl[ch] && lv > prev;
+            case "QDOWNMOVE" -> c.expl[ch] && lv < prev;
+            case "QLIVEMOVE" -> anyP && lv > 0;
+            case "QDARKMOVE" -> anyP && lv <= 0;
+            case "QAUTOBLK" -> {
+                boolean b = false;
+                for (int slot = 0; slot <= NP && !b; slot++) {
+                    b = c.autoBlk[ch * (NP + 1) + slot];
+                }
+                yield b;
+            }
+            case "TIME" -> {
+                boolean b = false;
+                for (int k = 0; k < 4 && !b; k++) {
+                    b = c.chTime[ch * 4 + k] >= 0;
+                }
+                yield b;
+            }
+            case "DELAY" -> c.part[ch] != 0 && c.parts.get((int) c.part[ch]) != null && c.parts.get((int) c.part[ch])[2] > 0;
+            default -> false;
+        };
     }
 }

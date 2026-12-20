@@ -89,6 +89,18 @@ StageDesk 遵循 ETC Eos 的命令语法。如果你会给 Eos 控台编程,在�
 | `Cue 5 Time 8 Enter`、`Cue 5 Part 1 Time 8 Enter` | 修改 cue 的时间或某个 part 的时间。 |
 | `Cue 5 Follow 2 Enter`、`Cue 5 Hang 2 Enter` | 2 秒后自动进入下一个 cue。 |
 | `Cue 5 Mark Enter`、`Block`、`Assert` | 设置 cue 标志。 |
+| `Filter Focus Filter`、`Filter Zoom Filter` | 录制过滤:按住 `Filter`(桌面上该键为开关)时点类别(`Intensity`、`Focus`、`Color`、`Beam`、`Shutter`)或参数按钮,按钮点亮并显示 "Filter On";再点一次取消,`Clear Filters` 全部取消。之后 Record、Record Only、Update 只存已过滤的参数(cue、预设、调色板);Recall From 不受影响。不设过滤或全选都表示全部录制。过滤随演出文件保存。 |
+| `Mark Earliest`、`Mark Earliest M`、`Emergency Mark` | 在 `1 Thru 5 Mark` 后:`Earliest` 把通道标记到亮度降为 0 的最后一个 cue 之后的 cue;`Earliest M` 为该暗段中最早已带 mark 标志的 cue(没有则同 Earliest);`Emergency Mark` 配合 `Earliest M` 且没有 mark 标志时,设置一个(Setup > Record Defaults > Emergency Mark 为 Earliest)或在前一个 cue 留下断开的 mark(Latest)。`1 Mark Cue 3` 标记到 cue 3。随后录制该 cue(Blind 中直接写入当前 blind cue)。 |
+| `1 Thru 10 Focus Mark Enter` | 按参数标记:只有聚焦参数在暗场移动,其余参数照常现场移动。 |
+| `Cue 4 AutoMark Off Enter` | 该 cue 不做 AutoMark(其移动现场发生)。软键仅在 Setup 中开启 AutoMark 时出现。 |
+| `Stage`、`Copy To Enter`、`Shift Stage` | Staging 模式(Live):改动进入缓冲区并以橙色显示(不输出);`Copy To Enter` 提交到 Live 成为手动数据;再按 `Stage` 退出并保留缓冲区;`Shift Stage` 清空。命令行末尾显示 `Staging Mode`。staging 时 Record 与 Update 被拒绝。 |
+| `Effect 1 Replace With Effect 2 Enter` | `{Replace With}`:效果 1 的所有用处(cue、子推子、预设、正在运行的)改为效果 2。 |
+| `Beam Palette 1 Thru 5 Iris 50 Replace With 25 Enter` | 调色板与预设:调色板 1 到 5 中 Iris 值为 50 的改为 25。参数前可加通道(`Chan 1 Thru 4 Iris 50 ...`)。 |
+| `Cue 1 Thru 9 Chan 1 Thru 7 At CP 5 Replace With CP 3 Enter` | Cue:这些通道对色彩调色板 5 的引用改为色彩调色板 3 并取其数值(Blind 中省略 `Cue 1 Thru 9` 即作用于 Blind cue)。省略 `Chan ...` 即所有通道。 |
+| `Group 1 Thru 3 Chan 5 Replace With Chan 9 Enter` | 编组:通道 5 在原位被通道 9 取代。 |
+| `Query Moves Only`、`Track`、`Up Moves`、`Down Moves`、`Live Moves`、`Dark Moves`、`Autoblock`、`Time`、`Delay`、`Marking`、`Broken Mark`、`Gel`、`Keywords`、`Text 3`、`Type 3` | 更多 Query 条件(`Query` 后的软键,More SK 翻页):当前 cue 的移动与标志、有独立时间或分部延迟的通道、被标记到之后 cue 的通道、断开的 mark、凝胶色、任一已填文字栏(`Keywords`)、指定文字栏(`Text n`)或灯具类型编号(`Type n`)。可与 `Is In`、`Isn't In`、`Or` 组合。 |
+| `Off`、`Release`、`Man Override`,再按推子的 Load | `Off & Load` 淡出该列表并保留当前与待播 cue;`Release & Load` 还会移除当前 cue(第一个 cue 待播);`Shift & Load` 还会把列表从推子上取下;`Escape & Load` 取消所有挂着该列表或子推子的推子;`Man Override & Load` 冻结正在进行的淡变,由推子手动完成(到顶自动退出)。Blind 中 `Release` 作用不变;`Man Override` 在软键最后一页。 |
+| `Spread`、`System` | `Spread` 在效果编辑器中设 Grouping Spread;`System` 打开 Browser(Setup)。 |
 | `Cue 5 Label Enter` | 用标签键盘给 cue 命名;输入名称,按 `Enter`。 |
 | `Delete Cue 5 Enter Enter` | 删除 Cue 5(第二次 `Enter` 确认)。`Delete Cue 2 Thru 8` 可作为一条命令使用。 |
 | `Recall From Cue 5 Enter` | 把某个 cue 的值载入选中的通道。 |

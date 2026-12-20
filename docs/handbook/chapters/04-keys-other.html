@@ -56,6 +56,13 @@ Query Greater Than 5 0 Enter  50 % or more
 Query Is In Group 1 Or Sub 3 Enter
 Query Park Enter</pre>
 <p>Softkeys supply the conditions: Full, Out, Cue, Group, Sub, Park, Capture, Mark, Effect, Assert, Block, Part, Is In, Isn't In, Can Be, Can't Be, Or, Less Than, Greater Than, and Unpatched (for Patch). Less Than and Greater Than include the number itself. An incomplete line answers <code>query what?</code>.</p>
+<p>Further conditions on the later softkey pages: Moves Only, Track, Up Moves, Down Moves, Live Moves, Dark Moves (read from the playing cue), Autoblock, Time and Delay (channels with a discrete time or a part delay), Marking (marked for a later cue), Broken Mark, Gel, Keywords (any of the ten text fields filled), <code>Text n</code> (that field filled) and <code>Type n</code> (a fixture type number). They join with Is In, Isn't In and Or like the rest.</p>
+
+<h3><kbd>Stage</kbd></h3>
+<p>Staging Mode lets you try changes without outputting them. Press <kbd>Stage</kbd>; the line ends with <code>Staging Mode</code>. Levels you set show in orange in Live and stay out of the output. <kbd>Copy To</kbd> <kbd>Enter</kbd> commits them to Live as manual (red) data. <kbd>Stage</kbd> again leaves the mode and keeps the buffer for next time; <kbd>Shift</kbd> <kbd>Stage</kbd> empties it. Record and Update are refused while staging. Live only; Blind and Highlight in staging are not in this version.</p>
+
+<h3><kbd>Off</kbd>, <kbd>Release</kbd>, <kbd>Spread</kbd>, <kbd>System</kbd></h3>
+<p>Press <kbd>Off</kbd> or <kbd>Release</kbd> (or <code>Man Override</code>, last softkey page) and then a fader's Load button. <strong>Off &amp; Load</strong> fades the list out, keeps its current and pending cues, and <kbd>Go</kbd> carries on in sequence. <strong>Release &amp; Load</strong> also drops the active cue (the first cue is pending). <strong>Shift &amp; Load</strong> additionally takes the list or sub off the fader. <strong>Escape &amp; Load</strong> unmaps every fader that holds that list, sub or palette. <strong>Man Override &amp; Load</strong> freezes a fade in progress; move the fader up to finish it by hand. <kbd>Spread</kbd> sets Grouping Spread in the effect editor. <kbd>System</kbd> opens the Browser, where Setup is.</p>
 <p>Query answers questions about the rig. Which lamps are on in cue 12 but should not be? Run <code>Query Cue 1 2 Enter</code> and look at the selection, or add conditions to narrow it. The result is an ordinary selection, so you can send it straight to a level, a group or a palette.</p>
 
 <h3><kbd>Fan</kbd></h3>

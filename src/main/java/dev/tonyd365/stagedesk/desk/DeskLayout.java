@@ -566,7 +566,8 @@ public final class DeskLayout {
         {"MAKEMAN", "MAKEABS", "MAKENULL", "CHCHECK", "PARK", "FLASHSK"},
         {"CATINT", "CATFOCUS", "CATCOLOR", "CATBEAM", "QONLY", "CATSHUTTER"},
         {"FOCUSPT", "TRACKK", "HEIGHTK", "FIXEDK", "MSHEET"},
-        {"LPAREN", "RPAREN", "ICONK", "PREVIEW"}};
+        {"LPAREN", "RPAREN", "ICONK", "PREVIEW"},
+        {"REPLACE", "MANOVR", "EMERGMARK"}};
     /** The Magic Sheet editor (edit mode): sheets, object looks and quick placing. */
     public static final String[][] MS_PAGES = {{"MSHEET", "MSSIZE", "MSSHAPE", "MSFONT", "MSCOLOR", "QLAYOUT"},
         {"QTARGET", "MSBTN", "MSSOFT", "MSCMD", "MSFADER", "PIXMAPK"}, {"LABEL", "SNAPSHOT", "GROUP", "MACRO", "CP", "PRESET"}};
@@ -595,6 +596,12 @@ public final class DeskLayout {
         }
         if (e.curveEdit >= 0) {
             return CURVE_PAGES;
+        }
+        if (e.filterMode) {
+            return FILTER_PAGES;
+        }
+        if (tk.size() >= 2 && tk.get(tk.size() - 1).equals("MARK") && !tk.get(0).equals("CUE") && !tk.contains("REC") && !tk.contains("QUERY")) {
+            return MARK_PAGES;
         }
         int cpy = Math.max(tk.indexOf("COPY"), tk.indexOf("MOVE"));
         if (cpy > 0 && !e.patchMode && (tk.get(0).equals("CUE") || tk.get(0).equals("SUB") || tk.get(0).equals("CHAN") || DeskEngine.isNumberToken(tk.get(0)))) {
@@ -629,7 +636,7 @@ public final class DeskLayout {
             return REC_PRESET_PAGES;
         }
         if (!tk.isEmpty() && (tk.get(0).equals("CUE") || tk.size() > 1 && tk.get(0).equals("REC") && tk.get(1).equals("CUE"))) {
-            return CUE_PAGES;
+            return e.autoMark ? CUE_PAGES_AM : CUE_PAGES;
         }
         if (e.highlight && tk.isEmpty() && !e.blind) {
             return HILITE_PAGES;
@@ -664,7 +671,13 @@ public final class DeskLayout {
     public static final double[] FX_COLS = {0.8, 3, 7.6, 12.4, 16.6, 21.6, 24.2, 27, 30, 33, 35.3, 38.3, 43.2};
         public static final String[] CUE_SOFT = {"LINK", "RATE", "CURVE", "ALLFADE", "SCENE", "EXECUTE"};
     /** Cue attributes, two pages (More SK): the second holds Note, Manual time, Time Disable, Scene End. */
-    public static final String[][] CUE_PAGES = {CUE_SOFT, {"NOTE", "MANUAL", "TIMEDIS", "SCENEEND", "PREHEAT", "STOPFX"}, {"ALERTTIME"}};
+    public static final String[][] CUE_PAGES = {CUE_SOFT, {"NOTE", "MANUAL", "TIMEDIS", "SCENEEND", "PREHEAT", "STOPFX"}, {"ALERTTIME", "REPLACE"}};
+    /** The same with AutoMark on in Setup: {AutoMark Off} is offered. */
+    public static final String[][] CUE_PAGES_AM = {CUE_SOFT, {"NOTE", "MANUAL", "TIMEDIS", "SCENEEND", "PREHEAT", "STOPFX"}, {"ALERTTIME", "AUTOMARKOFF", "REPLACE"}};
+    /** While {Filter} is held: the category keys and Clear Filters (the parameter tiles of the CIA also set filters). */
+    public static final String[][] FILTER_PAGES = {{"CATINT", "CATFOCUS", "CATCOLOR", "CATBEAM", "CATSHUTTER", "CLRFILT"}};
+    /** After [chans] [Mark]: where to mark. */
+    public static final String[][] MARK_PAGES = {{"EARLIEST", "EARLIESTM", "EMERGMARK", "CATFOCUS", "CATCOLOR", "CATBEAM"}};
     /** While Update is on the line: Make Absolute (the default), Ref Only, All, Last Ref. */
     public static final String[][] UPDATE_PAGES = {{"MAKEABS", "REFONLY", "UPDALL", "LASTREF", "QONLY", "TRACE"}, {"BREAKNEST", "MAKEABS", "LASTREF"}};
     /** [Copy To] variants: the channel ones, the cue ones (a cue as source and destination), the sub ones. */
@@ -684,7 +697,8 @@ public final class DeskLayout {
         {"CHPERGRP", "NUMGRPS", "INTERLEAVE", "JUMP", "MIRRORIN", "MIRROROUT"}};
     /** While Query / Recall From / Address is on the line: the conditions, the sources, the check modes. */
     public static final String[][] QUERY_PAGES = {{"FULL", "OUT", "CUE", "GROUP", "SUB", "PARK"}, {"CAPTURE", "MARK", "EFFECT", "ASSERT", "BLOCK", "PART"},
-        {"ISIN", "ISNTIN", "CANBE", "CANTBE", "OR", "LESS"}, {"GREATER", "UNPATCH"}};
+        {"ISIN", "ISNTIN", "CANBE", "CANTBE", "OR", "LESS"}, {"GREATER", "UNPATCH", "MOVESONLY", "QTRACKM", "QUPMOVE", "QDOWNMOVE"},
+        {"QLIVEMOVE", "QDARKMOVE", "QAUTOBLK", "TIME", "DELAY", "QMARKING"}, {"QBROKEN", "QGEL", "QKEYWORDS", "TEXTK", "TYPE"}};
     public static final String[][] RECALL_PAGES = {{"CUE", "SUB", "PARK", "GROUP", "IP", "FP"}, {"CP", "BP", "PRESET", "ONLYLEV", "ONLYACT", "HTP"},
         {"SNEAK", "CATINT", "CATFOCUS", "CATCOLOR", "CATBEAM", "MAKEABS"}};
     /** Blind and Highlight softkeys. */
@@ -700,7 +714,7 @@ public final class DeskLayout {
     public static final String[] GROUP_SOFT = {"INSBEFORE", "INSAFTER", "REORDER", "REVERSE", "RANDOM", "FORMAT"};
     /** Group List, {Offset} page (More SK): Offset and its sub-group words. */
     public static final String[][] GROUP_PAGES = {GROUP_SOFT, {"OFFSET", "ODD", "EVEN", "MIRRORIN", "CHPERGRP", "INTERLEAVE"},
-        {"LPAREN", "RPAREN", "ICONK"}};
+        {"LPAREN", "RPAREN", "ICONK", "REPLACE"}};
 
     /** Palette softkeys (Eos palette list): the palette's options. */
     /** Macro Editor softkeys. */
@@ -717,7 +731,7 @@ public final class DeskLayout {
     public static final String[][] BROWSER_PAGES = {{"BROWSERK"}};
     public static final String[][] FOCUSPT_PAGES = {{"TRACKK", "HEIGHTK", "FIXEDK", "LABEL"}};
     public static final String[][] REC_PRESET_PAGES = {{"ALLNPS", "LABEL", "CATFOCUS", "CATCOLOR", "CATBEAM", "CATINT"}};
-    public static final String[][] PALETTE_PAGES = {PALETTE_SOFT, {"DISCRETE", "CLEANUP", "OFFSET", "LABEL", "UPDATE", "QUERY"}};
+    public static final String[][] PALETTE_PAGES = {PALETTE_SOFT, {"DISCRETE", "CLEANUP", "OFFSET", "LABEL", "UPDATE", "QUERY"}, {"REPLACE"}};
 
     public static String[] softkeys(DeskEngine e) {
         if (e.groupMode) {

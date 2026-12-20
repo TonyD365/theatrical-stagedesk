@@ -218,6 +218,7 @@ public final class SelfTest {
             EngineTests8.run();
             EngineTests9.run();
             EngineTests10.run();
+            EngineTests11.run();
             log(FAILS.isEmpty() ? "PASS" : "FAIL {}", FAILS);
             if (Boolean.getBoolean("stagedesk.docshots")) {
                 stage = 3;
@@ -2620,7 +2621,8 @@ public final class SelfTest {
             e.addrLive.clear();
             // Release is a Blind function; no Lowlight key
             keys(d, "REL");
-            expect("Release in Live is an error", e.message.startsWith("Error: Release is a Blind function"));
+            expect("Release in Live waits for a fader's Load", e.message.startsWith("Release: press a fader's Load") && e.loadMod.equals("REL"));
+            keys(d, "REL");
             expect("No Release or Lowlight softkey in Live", java.util.Arrays.stream(DeskLayout.pages(e)).flatMap(java.util.Arrays::stream)
                     .noneMatch(k -> k.equals("REL") || k.equals("LOWLT")));
             e.useList(12);

@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+Eos gap batch 2 (builds on batch 1): Record Filters, Replace With, Mark variants, playback keys, Staging Mode and more Query conditions.
+
+### New
+- **Record Filters:** `Filter` then a category or parameter button (`Clear Filters` takes them all off); Record, Record Only and Update store only the filtered parameters in cues, presets and palettes. Saved with the show. Chan / Param filters on faders are not done.
+- **{Replace With}:** palettes and presets (`Beam Palette 1 Thru 5 Iris 50 Replace With 25`), cues (`Cue 1 Thru 9 Chan 1 Thru 7 At CP 5 Replace With CP 3`), effects (`Effect 1 Replace With Effect 2`) and groups (`Group 1 Chan 5 Replace With Chan 9`).
+- **Mark variants:** `Mark Earliest`, `Earliest M`, `Emergency Mark` (and Setup > Record Defaults > Emergency Mark), `Mark Cue n`, per-parameter marks (`1 Thru 10 Focus Mark`) and `{AutoMark Off}` per cue; reference marks run at the named cue. Not done: the "Create Mark Cue?" prompt, priority marks and AutoMark Off on cue parts.
+- **Playback keys:** `Off`, `Release`, `Man Override` and `Escape` / `Shift` with a fader's Load; `Spread` (effect Grouping) and `System` (opens the Browser) no longer say "not in this version yet".
+- **Staging Mode:** `Stage` keeps changes in an orange buffer that is not output; `Copy To Enter` commits them to Live, leaving keeps the buffer, `Shift Stage` clears it. Live only.
+- **Query conditions:** Moves Only, Track, Up / Down / Live / Dark Moves, Autoblock, Time, Delay, Marking, Broken Mark, Gel, Keywords, `Text n` and `Type n`.
+
+### Changes
+- `Release` in Live waits for a fader's Load (it answered "Release is a Blind function" before; Blind {Release} is unchanged).
+
 Eos gap batch 1: more of the Eos manual's shortcuts, Go To Cue modifiers, Cue Alerts, Fan styles and Copy To variants.
 
 ### New
