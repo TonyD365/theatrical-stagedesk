@@ -145,7 +145,9 @@ public final class PanelDraw {
             return;
         }
         pose.pushPose();
+        pose.translate(1, 0, 0); // u runs from x = 1 (u = 0) toward -x, so the deck grows from that edge, not from x = 0
         pose.scale((float) k, 1F, (float) k);
+        pose.translate(-1, 0, 0);
     }
 
     public void unscale() {

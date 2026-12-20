@@ -414,7 +414,8 @@ public final class SelfTest {
         {"deck-faders-left", -1.2, 1.5, -0.6, 0F, 50F}, {"deck-faders-right", -2.9, 1.5, -0.6, 0F, 50F},
         {"deck-playback", -3.45, 1.3, -0.4, 0F, 55F}, {"deck-keypad", -4.6, 1.5, -0.6, 0F, 55F},
         {"deck-wheel", -5.65, 1.3, -0.4, 0F, 55F}, {"deck-whole", -3.0, 3.6, -3.4, 0F, 40F},
-        {"sdx-whole", 26.0, 4.2, -4.6, 0F, 40F}};
+        {"sdx-whole", 26.0, 4.2, -4.6, 0F, 40F},
+        {"front-sd1", -3.0, 2.2, -6.5, 0F, 10F}, {"front-sdx", 26.0, 2.2, -7.5, 0F, 10F}};
 
     /** {@code -Pdocshots=true}: after the self-test, one screenshot per deck area and per display (doc-*.png). */
     private static void docShots(Minecraft mc, net.minecraft.server.MinecraftServer server) {
