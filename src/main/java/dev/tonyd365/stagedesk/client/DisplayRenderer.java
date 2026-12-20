@@ -621,6 +621,10 @@ final class DisplayRenderer {
                 rect(cx - w / 2, cx + w / 2, s1 - 0.7 * z - 0.1, s1 - 0.7 * z - 0.05, 0xFFFFFFFF);
             }
         }
+        int pv = e.previewLevel(ch);
+        if (pv > 0 || pv == 0 && data) {
+            text(pv >= 100 ? "FL" : Integer.toString(pv), x0 + 0.15, s1 - 0.7 * z, 0.38 * z, 0xFF58B8E8); // {Preview}: another cue's intensity under the live value
+        }
         if (e.anyCaptured(ch)) {
             textR("C", x1 - 0.12, s1 - 0.68 * z, 0.32 * z, 0xFFF0E030);
         }
@@ -1094,6 +1098,10 @@ final class DisplayRenderer {
             }
             for (int i = 3; i < cells.length && x[i] < Tabs.CUE_EDGE; i++) {
                 int col = color;
+                if (i == Tabs.CUE_ALERT) {
+                    int[] al = e.alertState(k);
+                    col = al[0] == 2 ? 0xFFFF5050 : al[0] == 4 ? 0xFFF0B030 : al[0] == 5 ? 0xFF50D060 : col; // red learning, gold under 5 s, green at 0
+                }
                 if (i >= 3 && i <= 6 && manRun) {
                     col = 0xFFFF5050; // the faders are running this cue
                 }
@@ -1498,6 +1506,9 @@ final class DisplayRenderer {
             String label = (e.blind ? "Blind" : "Live") + (e.tableView ? " Table" : " Summary") + (e.flexi == 0 ? "" : " " + DeskEngine.FLEXI_SHORT[e.flexi])
                     + (e.flexi == 7 ? e.viewGroupName() : "");
             textR(label, 45.5, top, 0.6, TXT);
+            if (e.previewOn && !e.tableView) {
+                text("Preview" + (e.previewKey >= 0 ? " Cue " + DeskEngine.cueName(e.previewKey) : ""), 0.5, top, 0.6, ORANGE);
+            }
             if (e.highlight) {
                 textR("Highlight   ", 45.5 - PanelDraw.width(label, 0.6), top, 0.6, ORANGE);
             }
@@ -2746,6 +2757,12 @@ final class DisplayRenderer {
         return r;
     }
 
+    /** The Alert column: the learned time, or while the cue runs the count-up (learning) / countdown to the next expected Go. */
+    private static String alertCell(DeskEngine e, int k) {
+        int[] a = e.alertState(k);
+        return a[0] == 0 ? "" : time(a[1]);
+    }
+
     /** The cells of a cue row as the PSD and the Cue List Index write them (columns {@link Tabs#CUE_HEAD}). */
     static String[] psdCells(DeskEngine e, java.util.TreeMap<Integer, DeskEngine.Cue> vc, int vl, int k, boolean running, boolean manRun) {
         DeskEngine.Cue c = vc.get(k);
@@ -2790,7 +2807,7 @@ final class DisplayRenderer {
             + (c.execCue >= 0 ? "Q" + (c.execList == vl ? "" : c.execList + "/") + DeskEngine.cueName(c.execCue) + " " : "")
             + (c.execSnap >= 0 ? "Snap " + c.execSnap + " " : "")
             + c.fxh.bpm.keySet().stream().map(bk -> bk / 100000L).distinct().map(n -> "E" + n + "* ").collect(java.util.stream.Collectors.joining())
-            + (rt == null ? "" : String.format("%02d:00", (rt / 1000 + 6) % 24)), c.note};
+            + (rt == null ? "" : String.format("%02d:00", (rt / 1000 + 6) % 24)), alertCell(e, k), c.note};
     }
 
     /** Group List [Tab 17] after Eos: blind-blue header, one row per group (number, label, channels in stored or numeric order),

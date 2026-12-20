@@ -69,6 +69,7 @@ Quick Access 让三个弹出页在任一块显示器上一点即开。图标位�
 | 再点同一个图标 | 关闭弹出页 |
 | 顶栏的 `BLIND` 标签 | 回到 Live |
 
+Setup > Record Defaults 里有 **Auto Playback**(开:存好的 Cue 或子推子立刻播放并释放手动控制;关:手动电平保留,Cue 要手动加载运行)、**Record Effects In Presets**(默认关,同 Eos;旧演出文件保持开)、**Break Nested** 和 **Update Last Ref**(Update 修饰符;关掉就不再应用)、**Intensity Cue Only**(强度的 Update 只改这个 Cue,不跟踪到下一个 Cue;其他参数仍按跟踪模式)。
 Setup > Displays 里的 *Pop-up Magic Sheet* 和 *Pop-up Nav Lock* 控制弹出 Magic Sheet 的行为。参见 [Magic Sheet](#magic-sheettab-3与-magic-sheet-listtab-14) 和 [ML Controls](#ml-controlstab-5)。
 
 ## 标签栏与 Displays 浏览器
@@ -133,6 +134,8 @@ Setup > Displays 里的 *Pop-up Magic Sheet* 和 *Pop-up Nav Lock* 控制弹出 
 
 **多选:** 先按 `Shift`,再点通道:每点一个就把它加进选择,点已选中的则把它移出。按下其他键之前 Shift 一直有效,可以连续点。所有能点通道的显示页都适用(Live 表格及其表格格式、Layout Sheet、Pixel Map)。
 
+**{Preview}(Live / Blind Summary,Table 里没有):** `{Preview}` 软键(Live 最后一页、Blind 第 6 页)把另一个 Cue 的强度显示在每个通道块的实时值下面(左侧蓝色小数字),左上角显示 `Preview Cue n`。命令行此时是 `Preview`;软键 `{Previous}`(当前 Cue 之前的那个)、`{Pending}`、`[Next]` / `[Last]`(预览中 Cue 的上一个 / 下一个;还没选时分别相当于 Pending / Previous)或 `Cue 5 Enter` 来选 Cue。再按 `{Preview}` 或 `Clear` 退出。
+
 **Table 视图(同 Eos Live/Blind Table):** Live 里按 `Format` 在 Summary 和 Table 之间切换(Blind 里依次是 Summary、Table、Spreadsheet)。Table 视图里只有亮度的通道仍是方块;其他灯按灯具类型各成一个表格,按通道顺序穿插:灯具类型名、表头 `Ch | Intens | Focus: Pan Tilt | Color: Red Green Blue | Beam: Zoom Gobo …`,一个通道一行,数值颜色和调色板引用同 Eos,选中的行是金色。点一行或方块选中,滚轮滚动。
 
 **推子状态栏(右屏最下方):** 同 Eos(Element 2),显示推子模式旋钮当前放在台面上的 40 个推子,两行各 20 个,在软键下面。通道模式(Channels 1-40 / 41-80 / 81-120):`Ch n`、通道号和推子电平。推子模式:推子号、Sub 的 Label(`Sub n Label`)、电平(左侧竖条和百分比);普通 Sub 黄框,抑制型 Sub 红框,空推子灰框。SD-1 的推子不是电动的:还没到达其电平的推子(换页之后,或用键盘设了电平之后)会在百分比右侧显示 Eos 的匹配箭头,电平高于推子时**向上**(推上去匹配),低于推子时**向下**(拉下来)。推子到达或越过电平后才接管(见[推子匹配](desk.zh-CN.md#推子匹配非电动推子))。PSD 的 Fader Display 还会在推子帽旁用一条细灰线画出推子本身的位置,并显示同样的箭头。
@@ -182,6 +185,8 @@ Setup > Displays 里的 *Pop-up Magic Sheet* 和 *Pop-up Nav Lock* 控制弹出 
 ![Fader Display 格式](../images/wiki/doc-psd-faders.jpg)
 
 **打开方式:** 它是 2 号显示器的初始显示页;`Tab 2 Enter`。
+
+**Alert 列(Cue Alerts):** 在 Ext Links 列之后。显示该 Cue 学到的 Alert 时间;手动 `Go` 到这个 Cue 之后,它倒数到下一次预期的 `Go`(白色,不足 5 秒变金色,到 0 变绿色);`Learn Alert Time` 开启时用红色正数计时。用 `Cue n Alert Time t` 设置,或用 `Learn` `{Learn Alert Time}` 学习:同一列表两次手动 `Go` 之间的时间,存进先运行的那个 Cue。follow / hang 不算手动 `Go`,有 follow / hang 的 Cue 没有 Alert。
 
 ![像 Eos 一样的 Expanded Cue List](../images/wiki/doc-psd-eos.jpg)
 

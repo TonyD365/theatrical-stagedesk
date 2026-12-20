@@ -79,6 +79,7 @@ Quick Access puts three pop-ups one tap away on either monitor. The icons sit at
 | The same icon again | Closes the pop-up |
 | The `BLIND` label in the top bar | Back to Live |
 
+Setup > Record Defaults has **Auto Playback** (on: a stored cue or sub plays back at once and manual control is released; off: manual levels stay and the cue is loaded and run by hand), **Record Effects In Presets** (off, as Eos; a show from before keeps it on), **Break Nested** and **Update Last Ref** (the Update modifiers; switched off they are not applied) and **Intensity Cue Only** (an intensity update stays in the cue and does not track into the next one; other parameters follow the tracking mode).
 Setup > Displays has *Pop-up Magic Sheet* and *Pop-up Nav Lock* for how the pop-up Magic Sheet behaves. See [Magic Sheets](#magic-sheets-tab-3-and-magic-sheet-list-tab-14) and [ML Controls](#ml-controls-tab-5).
 
 ## Tab bar and Displays browser
@@ -149,6 +150,8 @@ section below says.
 
 **Multi-select:** press `Shift`, then tap channels: each tap adds that channel to the selection, and tapping a selected one takes it out. Shift stays on for further taps until you press another key. This works on every display where you tap channels (Live table and its spreadsheet, Layout Sheet, Pixel Map).
 
+**{Preview} (Live / Blind Summary, not Table):** the `{Preview}` softkey (last Live page, Blind page 6) shows the intensities of another cue under the live values on every tile (small blue number at the left) and `Preview Cue n` in the top left. The line then reads `Preview`; softkeys `{Previous}` (the cue before the current one), `{Pending}`, `[Next]` / `[Last]` (the cue above / below the one in preview; with none yet they act as Pending / Previous) or `Cue 5 Enter` choose the cue. `{Preview}` again, or `Clear`, leaves Preview.
+
 **Table view (as Eos Live/Blind Table):** `Format` in Live switches Summary and Table (in Blind: Summary, Table, Spreadsheet). In Table, intensity-only channels stay tiles; every other fixture gets a table per fixture type, in channel order: the type name, column heads `Ch | Intens | Focus: Pan Tilt | Color: Red Green Blue | Beam: Zoom Gobo …`, one row per channel, values in the Eos colours and palette references, selected rows in gold. Tap a row or tile to select; the wheel scrolls.
 
 **Fader status bar (monitor 2, bottom):** as on Eos (Element 2), the forty faders the Fader Mode switch puts on the deck, two rows of twenty, under the softkeys. Channel mode (Channels 1-40 / 41-80 / 81-120): `Ch n`, the channel and its fader level. Fader mode: the fader number, the submaster label (`Sub n Label`), the level as a bar and in percent; additive subs framed yellow, inhibitive subs red, empty faders grey. The SD-1's faders are not motorised: a fader that is not at its level yet (after a page change, or a level set from the keypad) shows the Eos match arrow at the right of its percent, **up** when the level is above the fader (raise it to match) and **down** when below (lower it). The fader takes over once it reaches or passes the level (see [Fader match](desk.md#fader-match-not-motorised)). The PSD Fader Display also draws the fader's own position as a thin grey line beside the cap, with the same arrow.
@@ -206,6 +209,8 @@ edits that cue (`Blind: Cue 1/2 1 ch @ 50`). `Live` returns to the stage.
 ![Fader Display format](../images/wiki/doc-psd-faders.jpg)
 
 **Open:** it is monitor 2's first display; `Tab 2 Enter`.
+
+**Alert column (Cue Alerts):** after the Ext Links column. It shows the cue's learned alert time; after a manual `Go` of that cue it counts down to the next expected `Go` (white, gold under 5 s, green at 0), and while `Learn Alert Time` is on it counts up in red. Set it with `Cue n Alert Time t` or learn it with `Learn` `{Learn Alert Time}`: the time between two manual `Go` presses of the list is stored in the cue that was run first. A follow / hang is not a manual `Go`, and a cue with follow / hang has no alert.
 
 ![Expanded Cue List as on Eos](../images/wiki/doc-psd-eos.jpg)
 

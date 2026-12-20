@@ -15,6 +15,7 @@ Cue 8 Execute Macro 5 Enter   a cue runs it</pre>
 <p>A good macro is something you do often and always the same way, such as clearing to a working state: Go To Cue Out followed by a work light level. Macros store presses, not results, so a macro that says <code>Group 1 @ 50</code> uses whatever Group 1 contains on the day it runs. Label them, because a number alone says nothing three weeks later.</p>
 
 <h3><kbd>Learn</kbd></h3>
+<p><kbd>Learn</kbd> alone offers the softkey <b>Learn Alert Time</b>: from then on the desk measures the time between your manual <kbd>Go</kbd> presses of the cue list and stores it in the cue that was run first (see Cue alerts in the chapter on playback). <kbd>Learn</kbd> again stops. The line shows <code>Learning Alerts After GO</code>.</p><h3><kbd>Learn</kbd></h3>
 <p>Records a macro from what you press.</p>
 <pre class="cmd">Learn 5 Enter            Learning Macro 5 (press Learn to end)
 1 Thru 5 @ 5 0 Enter
@@ -59,12 +60,16 @@ Query Park Enter</pre>
 
 <h3><kbd>Fan</kbd></h3>
 <p>Spreads values across the selection; after <code>@</code> it works like <kbd>Thru</kbd>. Softkeys Mirror, Reverse and Random add a style.</p>
-<pre class="cmd">1 Thru 1 0 @ 0 Thru 1 0 0 Enter
+<p>Spreads values across the selection; after <code>@</code> it works like <kbd>Thru</kbd>. The softkeys after it are the Eos fan styles: Center (the middle channel keeps the start value, the two halves go in opposite directions), Reverse, Mirror Out (the middle channel is the start, both ends the end value; <code>Mirror</code> typed is the same), Repeat (the number of channels before the pattern repeats), Cluster (the number of clusters of equal value), Random Channels and Forward (back to numeric order). More SK turns to Forward. A style stays for the next fans that use <kbd>Fan</kbd> until another is chosen; a fan without <kbd>Fan</kbd> is linear.</p><pre class="cmd">1 Thru 1 0 @ 0 Thru 1 0 0 Enter
 1 Thru 1 0 @ 0 Fan 1 0 0 Enter
 1 Thru 1 0 @ 0 Thru 1 0 0 Mirror Enter     full in the middle, 0 at both ends
 1 Thru 1 0 @ 0 Thru 1 0 0 Reverse Enter
 1 Thru 1 0 @ 0 Thru 1 0 0 Random Enter</pre>
-<p>The message is <code>Fan 0 to 100 Mirror over 10 ch</code>. The order of the fan is the order of the selection, so pick channels in the direction you want, or use Offset to reorder them first.</p>
+1 Thru 1 0 @ 0 Thru 1 0 0 Random Enter
+1 Thru 1 2 @ 5 0 Thru 7 0 Fan Repeat 3 Enter   50 60 70 50 60 70 ...
+1 Thru 1 2 @ 5 0 Thru 8 0 Fan Cluster 4 Enter  1-3 at 50, 4-6 at 60, 7-9 at 70, 10-12 at 80
+1 Thru 9 @ 5 0 Thru 8 0 Fan Center Enter       the middle channel stays at 50
+1 Thru 8 @ 0 Thru 7 0 Fan Random Channels Enter</pre><p>The message is <code>Fan 0 to 100 Mirror over 10 ch</code>. The order of the fan is the order of the selection, so pick channels in the direction you want, or use Offset to reorder them first.</p>
 <p>Fanning is not limited to intensity. With a parameter named, the same syntax spreads pan, tilt or a colour component, for example to open a row of movers into a sunburst. Fanned values are ordinary manual values, one per channel; once recorded, the cue does not remember that they were made by a fan. To change the spread, type the fan again with new end values.</p>
 
 <h3><kbd>About</kbd></h3>
@@ -176,6 +181,11 @@ Next                   the next target</pre>
 <tr><td>Recall From</td><td>Cue, Sub, Park, Group, IP, FP / CP, BP, Preset, Only Levels, Only Active, HTP / Sneak, Intensity, Focus, Color, Beam, Make Absolute</td></tr>
 <tr><td>Go To Cue</td><td>Moves Only, Use Marks, Time, @, Out, Next</td></tr>
 <tr><td>Query</td><td>Full, Out, Cue, Group, Sub, Park / Capture, Mark, Effect, Assert, Block, Part / Is In, Isn't In, Can Be, Can't Be, Or, Less Than / Greater Than, Unpatched</td></tr>
+<tr><td>Go To Cue on the line</td><td>Complete, Minus Links, Manual, Scenes, Moves Only, Use Marks / Single Param, Multi Param, Time, At, Out, Next</td></tr>
+<tr><td>Preview on the line</td><td>Previous, Pending, Next, Last, Preview</td></tr>
+<tr><td>Learn on the line</td><td>Learn Alert Time</td></tr>
+<tr><td>A cue, then Copy To</td><td>Notes Only, Scene Only, Labels Only (channels: DMX, From Absolute, Live; sub: Attrs Only, Labels Only)</td></tr>
+<tr><td>@ ... Thru typed (a fan)</td><td>Center, Reverse, Mirror Out, Repeat, Cluster, Random Channels / Forward, Fan, High, Sneak</td></tr>
 <tr><td>Address on the line</td><td>Check, Flash, Full, Out, Next, Last</td></tr>
 <tr><td>Highlight on, empty line, Live</td><td>High, Rem Dim, Make Manual, Make Null, Select Manual, Select Active</td></tr>
 <tr><td>Cue List Index showing, empty line</td><td>Partition, Autoblock Clean, Solo Mode, Execute, Properties, Edit</td></tr>

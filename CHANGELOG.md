@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+Eos gap batch 1: more of the Eos manual's shortcuts, Go To Cue modifiers, Cue Alerts, Fan styles and Copy To variants.
+
+### New
+- **Shift and double presses (as Eos):** `Shift Out` puts the selection out at once (`Flash Off`, like `Shift Full` flashes it to full); `Shift +` and `Shift -` are +% and -% (the Setup step). `@ @`, `Full Full`, `Sneak Sneak` and `Thru Thru` were checked against the manual and are covered by tests.
+- **Record Defaults in Setup:** Auto Playback (off: a stored cue or sub does not play and manual levels stay), Record Effects In Presets (off by default as Eos; shows saved before keep it on), Break Nested and Update Last Ref (the update modifiers, switched off they are not applied) and Intensity Cue Only (an intensity update stays in the cue and does not track into the next one). Saved in the show; old shows load with the Eos defaults.
+- **Go To Cue modifiers:** `Complete` (the cue and its follow / hang cues as one fade; `Go To Cue Go To Cue` posts it), `Minus Links`, `Manual` (the master faders run the cue), `Scenes` (list the scenes, `Scenes 2` goes to the cue that starts scene 2), `Single Param` and `Multi Param`. Timecode is not offered.
+- **Preview in Live / Blind Summary:** the `{Preview}` softkey shows another cue's intensities under the live values (Previous, Pending, Next / Last, `Cue n`).
+- **Cue Alerts:** `Learn` `{Learn Alert Time}` learns the time between manual Go presses; `Cue n Alert Time t` (also `+` / `-`) sets it; the PSD has an Alert column (counts up red while learning, counts down after a manual Go, gold under 5 s, green at 0). Saved with the cue.
+- **Fan styles:** Center, Repeat n, Cluster n, Random Channels and Forward next to Reverse and Mirror Out; the style stays for later fans that use `Fan`. `At 10 Thru 30 Fan Mirror` (the Eos order, `Fan` after the values) works now; it gave an error before. Fan Curve is a Patch attribute of scroller fans and is not offered (no scroller fan parameter).
+- **Group from a Cue, Sub, palette or Effect:** `Group Effect 4 Enter` selects the channels running the effect; `Group IP 2 Enter` no longer inserts an `At`.
+- **Copy To variants:** `DMX`, `From Absolute`, `Live` for channels; `Notes Only` and `Scene Only` (and `Labels Only`) for cues, also with Move To. Their softkeys appear after Copy To.
+
+### Changes
+- A new desk records effects into presets only when Setup > Record Effects In Presets is on (Eos default). Shows saved before keep recording them.
+
 ## 2.2.1 (2026-12-18)
 
 A small update: SD-1 faders behave as non-motorised faders, and the Handbook covers the new features.

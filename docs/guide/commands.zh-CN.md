@@ -50,7 +50,11 @@ StageDesk 遵循 ETC Eos 的命令语法。如果你会给 Eos 控台编程,在�
 | `1 Thru 5 + 8 At 60 Enter` | `+` 把通道加入选择,`-` 把通道从选择中移除。 |
 | `At + 3 Enter`、`At - 4 Enter` | 把选中通道的电平调高或调低。 |
 | `@ 0 Thru 100 Enter` | 把电平在选择范围内均匀展开(在 `@` 之后按 `Fan` 键效果相同)。 |
+| `1 Thru 12 @ 50 Thru 70 Fan Repeat 3 Enter` | Fan 样式(`Fan` 之后的软键):`Center`、`Reverse`、`Mirror Out`、`Repeat n`(每 n 个通道重复一次图案)、`Cluster n`(n 组,每组同一个值)、`Random Channels`、`Forward`。选过的样式会保留给之后用 `Fan` 的 Fan,直到换一个。 |
 | `Group 2 At 70 Enter` | 编组 2 到 70 %。`Group 2 Thru 4` 选择编组 2 到 4。 |
+| `Group Cue 5 Enter`、`Group Sub 3 Enter`、`Group IP 2 Enter`、`Group Effect 4 Enter` | 选择一个 Cue、子推子、强度调色板(或任何调色板、预设)的通道,或正在运行某个效果的通道(按存入的顺序)。可与 `+`、`-` 组合,`Group Cue 5 At 40 Enter` 直接设电平。 |
+| `1 @ @`、`1 Full Full`、`1 Sneak Sneak`、`1 Thru Thru 9` | 连按两次:`@ @` 是 Setup 里的 Level,`Full Full` 设为全亮并结束命令行,`Sneak Sneak` 释放非强度参数,`Thru Thru` 不受 Flexi 状态限制。 |
+| `Shift Out`、`Shift +`、`Shift -` | `Shift Out` 立刻把选择熄灭(`Flash Off`);`Shift +`、`Shift -` 按 Setup 的 Plus % / Minus % 升高、降低。 |
 | `1 At Enter` | 去掉通道 1 的手动电平。 |
 | `1 Thru 10 Odd Enter`、`Even`、`Reverse` | 只保留选择中隔一个的通道,或反转其顺序。 |
 | `Query Full Enter` | 选择处于 Full 的通道。 |
@@ -75,6 +79,13 @@ StageDesk 遵循 ETC Eos 的命令语法。如果你会给 Eos 控台编程,在�
 | `Record Cue 5 Time 3 / 5 Enter` | 录制,up time 3 秒、down time 5 秒。 |
 | `Update Enter` | 把手动值更新进当前 cue。`Update Q Only Enter` 只改变这一个 cue,`Update Trace Enter` 把改动应用到每个参数,直到遇到 block 为止。 |
 | `Go To Cue 5 Enter` | 播放 Cue 5。(`Cue 5 Enter` 只是选中它。)`Go To Cue 2 / 5 Enter` 是列表 2 的 Cue 5。 |
+| `Go To Cue 4 Complete Enter` | 播放 Cue 4 以及它后面的 follow / hang Cue,作为一次渐变直达最后一个(每个 Cue 仍会触发自己的宏 / execute)。`Go To Cue Go To Cue` 会写出 `Complete`。 |
+| `Go To Cue 4 Minus Links Enter` | 播放 Cue,但不触发它的 follow / hang、link、宏和 execute。带时间:`Go To Cue 5 Minus Links Time Enter`。 |
+| `Go To Cue 6 Manual Enter` | 由主推子手动运行这个 Cue。 |
+| `Go To Cue Scenes Enter`、`Go To Cue Scenes 2 Enter` | 打开场景列表(有 `Scene` 名的 Cue),并去往开启场景 2 的 Cue。 |
+| `Go To Cue 1 Single Param Enter`、`Multi Param` | 只播放单参数(只有强度)或多参数灯具的通道。可与 `Moves Only`、`Use Marks` 组合。 |
+| `Cue 5 Alert Time 8 Enter` | Cue Alert:该 Cue 之后约 8 秒会有一次手动 `Go`。`Alert Time + 2`、`Alert Time - 3` 调整,`Alert Time Enter` 清除。有 follow / hang 的 Cue 不能设。 |
+| `Learn`、`Learn Alert Time` | 学习同一列表两次手动 `Go` 之间的时间并存为 Alert 时间;再按 `Learn` 停止。[PSD](displays.md#psd-tab-2) 的 Alert 列显示它们。 |
 | `Cue 5 Time 8 Enter`、`Cue 5 Part 1 Time 8 Enter` | 修改 cue 的时间或某个 part 的时间。 |
 | `Cue 5 Follow 2 Enter`、`Cue 5 Hang 2 Enter` | 2 秒后自动进入下一个 cue。 |
 | `Cue 5 Mark Enter`、`Block`、`Assert` | 设置 cue 标志。 |
@@ -95,6 +106,10 @@ Cue 编号范围是 0.001 到 9999.999(`Cue 5.05`)。`Go`、`Stop/Back` 和 mast
 | `@ CP 1 Enter` | 对选择调用颜色调色板 1。 |
 | `Record Preset 2 Enter` | 录制预设(可以使用调色板)。`1 Thru 5 Preset 2 Enter` 不需要 `@` 就能应用它。 |
 | `Group 3 Copy To Preset 6 Enter` | 把编组的通道复制到预设 6。 |
+| `1 Copy To DMX 2 Enter` | 把通道 1 强度的 DMX 值复制到通道 2。 |
+| `1 Copy To 2 From Absolute Enter` | 把通道 2 设为通道 1 的绝对(非引用)实时电平和参数。 |
+| `1 Copy To Live Enter` | 把通道 1 的数据作为手动数据送到实时输出(Blind 里是 Blind 目标的数据)。 |
+| `Cue 3 Copy To Cue 6 Notes Only Enter`、`Scene Only`、`Labels Only` | 只把一个 Cue 的备注、场景(含 Scene End)或标签复制到另一个已存在的 Cue。用 `Move To` 时源 Cue 会失去它。 |
 | `CP 1 About` | 显示调色板的内容,以及使用它的 cue。 |
 
 ## 效果、子推子与宏

@@ -695,12 +695,12 @@ public final class Tabs {
 
     /** Eos Expanded Cue List columns: the flags each in their own one-letter column under "LTP" (M B A P MV R). */
     public static final String[] CUE_HEAD = {"Cue", "Int Up", "Int Down", "Focus", "Color", "Beam", "Dur", "M", "B", "A", "P", "MV", "R",
-        "Fw/Hg", "Link", "Loop", "Curve", "Rate", "Label", "Scene", "FX", "Ext Links", "Notes"};
-    public static final double[] CUE_W = {3.0, 2.4, 2.4, 2.3, 2.3, 2.3, 2.1, 0.8, 0.8, 1.0, 0.8, 0.8, 0.8, 2.4, 2.0, 1.9, 2.0, 1.9, 5.4, 3.0, 1.8, 3.5, 5.0};
+        "Fw/Hg", "Link", "Loop", "Curve", "Rate", "Label", "Scene", "FX", "Ext Links", "Alert", "Notes"};
+    public static final double[] CUE_W = {3.0, 2.4, 2.4, 2.3, 2.3, 2.3, 2.1, 0.8, 0.8, 1.0, 0.8, 0.8, 0.8, 2.4, 2.0, 1.9, 2.0, 1.9, 4.0, 2.8, 1.8, 3.0, 2.1, 5.0};
     /** Columns that start at or past this x are off the monitor's right edge (Notes: hidden by default on Eos too). */
     public static final double CUE_EDGE = 45.6;
     /** Column indexes: first flag column (M), last flag column (R), first of Fw/Hg..Rate. */
-    public static final int CUE_FLAG0 = 7, CUE_FLAG1 = 12, CUE_FW = 13, CUE_LABEL = 18;
+    public static final int CUE_FLAG0 = 7, CUE_FLAG1 = 12, CUE_FW = 13, CUE_LABEL = 18, CUE_ALERT = 22;
     /** Height of the Master strip under the PSD (list, master level, current and next cue). */
     public static final double PSD_MASTER = 1.9;
 

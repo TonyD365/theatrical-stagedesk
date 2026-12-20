@@ -217,6 +217,7 @@ public final class SelfTest {
             EngineTests7.run();
             EngineTests8.run();
             EngineTests9.run();
+            EngineTests10.run();
             log(FAILS.isEmpty() ? "PASS" : "FAIL {}", FAILS);
             if (Boolean.getBoolean("stagedesk.docshots")) {
                 stage = 3;
@@ -2366,7 +2367,9 @@ public final class SelfTest {
             e.subFx.get(63).clear();
             java.util.Arrays.fill(e.subContent[63], (byte) 0);
             keys(d, "CHAN 2 2 0 THRU 2 2 1 EFFECT 2 ENTER");
+            e.recFxInPresets = true; // Setup > Record Defaults > Record Effects In Presets
             keys(d, "REC PRESET 7 7 ENTER ENTER");
+            e.recFxInPresets = false;
             expect("Record Preset keeps the effect on its channels", e.presetFx.containsKey(77));
             e.fx.stop(-1, null);
             e.fx.running.clear();

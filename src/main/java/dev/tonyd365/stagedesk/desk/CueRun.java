@@ -61,6 +61,9 @@ final class CueRun {
             if (!e.partOk(list, ch)) {
                 continue; // outside the list's partition
             }
+            if (e.goChanFilter != 0 && (e.goChanFilter == 2) != DeskEngine.multiParam(e, ch)) {
+                continue; // Go To Cue {SingleParam} / {MultiParam}
+            }
             boolean assertCh = asserts(e, list, c, ch) && holds(cues, cue, ch);
             int[] pt = back ? null : c.parts.get((int) c.part[ch]);
             int chUp = (pt != null ? pt[0] : up) * 2, chDown = (pt != null ? pt[1] : down) * 2, chDelay = (pt != null ? pt[2] : delay) * 2;

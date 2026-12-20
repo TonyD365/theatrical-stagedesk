@@ -85,7 +85,7 @@ public final class Playback {
             e.allFade(cues, key, ownTimes && c.rate != 100 && c.rate > 0 ? down * 100 / c.rate : down);
         }
         // {Link/Loop}: the linked cue goes to pending (a loop only so many times)
-        pending = DeskEngine.linkAfter(cues, list, key, loopsLeft);
+        pending = e.goMinusLinks ? -1 : DeskEngine.linkAfter(cues, list, key, loopsLeft);
         Integer after = current < 0 ? null : cues.higherKey(current);
         boolean inSeq = after != null && after == key || e.goMovesOnly;
         fades.paused = false;
@@ -100,12 +100,14 @@ public final class Playback {
         int longest = CueRun.run(e, fades, moved, stamp, cues, list, key, inSeq, up, down, delay);
         fades.partial = 1;
         e.syncFx(list, cues, key, inSeq);
-        e.queueMacro(c.execMacro);
-        e.fireExecutes(c, list);
+        if (!e.goMinusLinks) {
+            e.queueMacro(c.execMacro);
+            e.fireExecutes(c, list);
+        }
         current = key;
         sinceGo = 0;
         // follow counts from Go, hang from the end of the fade (a negative hang lets the next cue overlap)
-        autoGoAt = c.follow >= 0 ? c.follow * 2 : c.hang != -1 ? Math.max(0, longest + c.hang * 2) : -1;
+        autoGoAt = e.goMinusLinks ? -1 : c.follow >= 0 ? c.follow * 2 : c.hang != -1 ? Math.max(0, longest + c.hang * 2) : -1;
         if (!fades.fading()) {
             CueRun.mark(e, fades, cues, current);
         }

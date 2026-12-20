@@ -51,7 +51,11 @@ A word that is not a key shows `Error: "thruu" is not a command. Do you mean "Th
 | `1 Thru 5 + 8 At 60 Enter` | `+` adds channels and `-` removes them from the selection. |
 | `At + 3 Enter`, `At - 4 Enter` | Move the selected channels' levels up or down. |
 | `@ 0 Thru 100 Enter` | Fan the levels evenly across the selection (the `Fan` key does the same after `@`). |
+| `1 Thru 12 @ 50 Thru 70 Fan Repeat 3 Enter` | Fan styles (softkeys after `Fan`): `Center`, `Reverse`, `Mirror Out`, `Repeat n` (the pattern repeats every n channels), `Cluster n` (n clusters of equal value), `Random Channels`, `Forward`. A style stays for later fans that use `Fan` until another is chosen. |
 | `Group 2 At 70 Enter` | Group 2 to 70 %. `Group 2 Thru 4` selects groups 2 to 4. |
+| `Group Cue 5 Enter`, `Group Sub 3 Enter`, `Group IP 2 Enter`, `Group Effect 4 Enter` | Select the channels of a cue, a sub, an intensity palette (or any palette or preset) or the channels running an effect (in the order they were stored). They combine with `+` and `-`, and `Group Cue 5 At 40 Enter` sets them. |
+| `1 @ @`, `1 Full Full`, `1 Sneak Sneak`, `1 Thru Thru 9` | Pressing a key twice: `@ @` is the Setup Level, `Full Full` sets full and ends the line, `Sneak Sneak` releases the non-intensity parameters, `Thru Thru` ignores the Flexi state. |
+| `Shift Out`, `Shift +`, `Shift -` | `Shift Out` puts the selection out at once (`Flash Off`); `Shift +` and `Shift -` raise and lower it by the Plus % / Minus % of Setup. |
 | `1 At Enter` | Take the manual level off channel 1. |
 | `1 Thru 10 Odd Enter`, `Even`, `Reverse` | Keep every other channel of the selection, or reverse its order. |
 | `Query Full Enter` | Select the channels that are at full. |
@@ -76,6 +80,13 @@ A word that is not a key shows `Error: "thruu" is not a command. Do you mean "Th
 | `Record Cue 5 Time 3 / 5 Enter` | Record with up time 3 s and down time 5 s. |
 | `Update Enter` | Put the manual values into the current cue. `Update Q Only Enter` changes only this cue and `Update Trace Enter` applies the change to every parameter, stopping at a block. |
 | `Go To Cue 5 Enter` | Play cue 5. (`Cue 5 Enter` only selects it.) `Go To Cue 2 / 5 Enter` is cue 5 of list 2. |
+| `Go To Cue 4 Complete Enter` | Play cue 4 and the follow / hang cues after it as one fade to the last of them (every cue still fires its macro / execute). `Go To Cue Go To Cue` posts `Complete`. |
+| `Go To Cue 4 Minus Links Enter` | Play the cue without its follow / hang, link, macro and execute. With a time: `Go To Cue 5 Minus Links Time Enter`. |
+| `Go To Cue 6 Manual Enter` | The master faders run the cue by hand. |
+| `Go To Cue Scenes Enter`, `Go To Cue Scenes 2 Enter` | Open the scenes (cues with a `Scene` name) and go to the cue that starts scene 2. |
+| `Go To Cue 1 Single Param Enter`, `Multi Param` | Play only the channels of single-parameter (intensity only) or of multi-parameter fixtures. Both combine with `Moves Only` and `Use Marks`. |
+| `Cue 5 Alert Time 8 Enter` | Cue Alert: a manual `Go` is expected 8 s after the cue. `Alert Time + 2`, `Alert Time - 3` adjust it, `Alert Time Enter` clears it. Not for cues with follow / hang. |
+| `Learn`, `Learn Alert Time` | Learn the time between manual `Go` presses of a list into the alert times; `Learn` again stops. The [PSD](displays.md#psd-tab-2) shows them in the Alert column. |
 | `Cue 5 Time 8 Enter`, `Cue 5 Part 1 Time 8 Enter` | Change a cue's time or a part's time. |
 | `Cue 5 Follow 2 Enter`, `Cue 5 Hang 2 Enter` | Go on to the next cue by itself after 2 s. |
 | `Cue 5 Mark Enter`, `Block`, `Assert` | Set a cue flag. |
@@ -96,6 +107,10 @@ Cue numbers go from 0.001 to 9999.999 (`Cue 5.05`). `Go`, `Stop/Back` and the ma
 | `@ CP 1 Enter` | Recall color palette 1 on the selection. |
 | `Record Preset 2 Enter` | Record a preset (it can use palettes). `1 Thru 5 Preset 2 Enter` applies it with no `@`. |
 | `Group 3 Copy To Preset 6 Enter` | Copy the group's channels into preset 6. |
+| `1 Copy To DMX 2 Enter` | Copy the DMX value of channel 1's intensity to channel 2. |
+| `1 Copy To 2 From Absolute Enter` | Set channel 2 to channel 1's absolute (not referenced) live levels and parameters. |
+| `1 Copy To Live Enter` | Send channel 1's data to the live output as manual data (in Blind, the data of the Blind target). |
+| `Cue 3 Copy To Cue 6 Notes Only Enter`, `Scene Only`, `Labels Only` | Copy only the note, the scene (and its Scene End) or the label from one cue to another cue that exists. With `Move To` the source loses it. |
 | `CP 1 About` | Show what a palette holds and the cues that use it. |
 
 ## Effects, subs and macros
