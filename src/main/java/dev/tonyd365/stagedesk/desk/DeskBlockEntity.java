@@ -111,7 +111,7 @@ public class DeskBlockEntity extends BlockEntity {
         r.add(new FileRow("hdr", "Setup", 0, false, true, fileSetup, "", 0));
         if (fileSetup) {
             String sec = "";
-            for (String[] s : DeskEngine.SETUP) {
+            for (String[] s : DeskEngine.setupItems()) {
                 if (!s[1].equals(sec)) {
                     sec = s[1];
                     r.add(new FileRow("sethdr", sec, 1, false, false, false, "", 0));
@@ -642,6 +642,15 @@ public class DeskBlockEntity extends BlockEntity {
                     c.consume(frame);
                 }
             }
+        }
+    }
+
+    /** Power off (the desk is broken or its chunk unloads): the Setup > System > Shutdown Macro runs. */
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        if (level != null && !level.isClientSide) {
+            engine.g3.shutdown();
         }
     }
 

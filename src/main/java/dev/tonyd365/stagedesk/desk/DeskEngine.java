@@ -350,9 +350,13 @@ public final class DeskEngine {
         public final Map<Integer, Integer> delay = new TreeMap<>(), part = new TreeMap<>();
         /** Eos p.663: BPM as a cue level override, key effect * 100000 + (0 the effect, else channel + 1), value the BPM. */
         public final Map<Long, Integer> bpm = new TreeMap<>();
+        /** Eos Effect Status overrides (Rate, Size, H Form, V Form, Axis; Effects.UNSET none), same key as {@link #bpm}; and the effects
+         * the cue restarts every time it fires ({Restart Effect}, a flag of the cue, not of the effect). */
+        public final Map<Long, int[]> ov = new TreeMap<>();
+        public final java.util.Set<Integer> restart = new java.util.TreeSet<>();
 
         public boolean isEmpty() {
-            return copy.isEmpty() && delay.isEmpty() && part.isEmpty() && bpm.isEmpty();
+            return copy.isEmpty() && delay.isEmpty() && part.isEmpty() && bpm.isEmpty() && ov.isEmpty() && restart.isEmpty();
         }
 
         public void copyFrom(FxHold o) {
@@ -364,6 +368,10 @@ public final class DeskEngine {
             part.putAll(o.part);
             bpm.clear();
             bpm.putAll(o.bpm);
+            ov.clear();
+            o.ov.forEach((k, v) -> ov.put(k, v.clone()));
+            restart.clear();
+            restart.addAll(o.restart);
         }
 
         public void clear() {
@@ -371,6 +379,8 @@ public final class DeskEngine {
             delay.clear();
             part.clear();
             bpm.clear();
+            ov.clear();
+            restart.clear();
         }
 
         public CompoundTag toTag() {
@@ -381,6 +391,14 @@ public final class DeskEngine {
             t.putIntArray("delay", delay.entrySet().stream().flatMapToInt(en -> java.util.stream.IntStream.of(en.getKey(), en.getValue())).toArray());
             t.putLongArray("bpm", bpm.entrySet().stream().flatMapToLong(en -> java.util.stream.LongStream.of(en.getKey(), en.getValue())).toArray());
             t.putIntArray("part", part.entrySet().stream().flatMapToInt(en -> java.util.stream.IntStream.of(en.getKey(), en.getValue())).toArray());
+            if (!ov.isEmpty()) {
+                CompoundTag o = new CompoundTag();
+                ov.forEach((k, v) -> o.putIntArray(Long.toString(k), v));
+                t.put("ov", o);
+            }
+            if (!restart.isEmpty()) {
+                t.putIntArray("restart", restart.stream().mapToInt(Integer::intValue).toArray());
+            }
             return t;
         }
 
@@ -393,6 +411,16 @@ public final class DeskEngine {
             long[] bp = t.getLongArray("bpm");
             for (int i = 0; i + 1 < bp.length; i += 2) {
                 h.bpm.put(bp[i], (int) bp[i + 1]);
+            }
+            CompoundTag oc = t.getCompound("ov");
+            for (String k : oc.getAllKeys()) {
+                int[] a = oc.getIntArray(k);
+                if (a.length == Effects.OV_N) {
+                    h.ov.put(Long.parseLong(k), a);
+                }
+            }
+            for (int n : t.getIntArray("restart")) {
+                h.restart.add(n);
             }
             int[] d = t.getIntArray("delay"), p = t.getIntArray("part");
             for (int i = 0; i + 1 < d.length; i += 2) {
@@ -443,6 +471,11 @@ public final class DeskEngine {
         public final List<Integer> stopFx = new ArrayList<>();
         public boolean stopAllFx;
         public int execMacro = -1;
+        /** More {Execute} triggers (Eos allows several per cue): {type, a, b} with type 0 macro (a), 1 cue (a list, b cue), 2 snapshot (a);
+         * the first of each type is in execMacro / execCue / execSnap. {Go After Loop}: after the loops of a link / loop run out the
+         * next cue goes pending (and follows with this cue's follow time). */
+        public final List<int[]> xtrig = new ArrayList<>();
+        public boolean goAfterLoop;
         /** {Execute} Cue l/n (the cue fires cue n of list l when it runs) and {Execute} Snapshot n (-1 none). */
         public int execList = -1, execCue = -1, execSnap = -1;
         /** Manual time ("Man": the master faders run the cue's fade), Time Disable ("TD": the next Go is a cut), {Scene End}
@@ -518,6 +551,9 @@ public final class DeskEngine {
             execList = o.execList;
             execCue = o.execCue;
             execSnap = o.execSnap;
+            xtrig.clear();
+            o.xtrig.forEach(x -> xtrig.add(x.clone()));
+            goAfterLoop = o.goAfterLoop;
             manualTime = o.manualTime;
             timeDis = o.timeDis;
             sceneEnd = o.sceneEnd;
@@ -616,7 +652,7 @@ public final class DeskEngine {
         return key % 10000 + (key / 10000 > 0 ? "." + key / 10000 : "");
     }
 
-    private int tnum(List<String> t, int i) {
+    int tnum(List<String> t, int i) {
         return tkey(number(t, i));
     }
 
@@ -852,6 +888,25 @@ public final class DeskEngine {
     }
 
     private void recallPalette(int kind, int n) {
+        if (g3.manTime[2] <= 0 && g3.manTime[3] <= 0 && g3.manTime[4] <= 0 || blind) {
+            recallPalette0(kind, n);
+            return;
+        }
+        // Setup > Manual Timing: the focus, color and beam values of the palette fade in their own time
+        int[] sel = selection;
+        int[][] before = new int[CHANNELS][];
+        for (int ch : sel) {
+            before[ch] = progP[ch].clone();
+        }
+        recallPalette0(kind, n);
+        int[][] b2 = new int[CHANNELS][NP];
+        for (int ch : sel) {
+            b2[ch] = before[ch];
+        }
+        g3.manualParams(sel, b2);
+    }
+
+    private void recallPalette0(int kind, int n) {
         int[] v = palettes.get(PAL_KINDS[kind]).get(n);
         if (v == null) {
             throw new IllegalArgumentException("no " + PAL_NAMES[kind] + " " + tname(n));
@@ -974,6 +1029,8 @@ public final class DeskEngine {
 
     /** The effect the editor (Tab 13) is open on, -1 none, and its selected step (0-based). */
     public int fxEdit = -1, fxStep;
+    /** Eos gap batch 3: triggers, Effect Status, Setup, macros, Update dialog (see {@link Gap3}). */
+    public final Gap3 g3 = new Gap3(this);
     private static final java.util.Set<String> FX_FIELDS = java.util.Set.of("CHAN", "STEPPAR", "STEPTIME", "INTIME", "DWELL", "DECAY", "ONSTATE",
         "OFFSTATE", "LEVELK", "INSBEFORE", "DEL");
     private static final java.util.Map<String, String> FX_TOOLS = java.util.Map.of("FORM", "FORM", "SCALE", "SCALE", "GAMMA", "GAMMA",
@@ -1472,7 +1529,7 @@ public final class DeskEngine {
     /** Loop passes left by cue key (a cue with {Link/Loop} n loops n times). */
     private final java.util.Map<Integer, Integer> loopsLeft = new java.util.HashMap<>();
     /** A record that would overwrite a cue waits for a second Enter (Record Confirm, Eos default). */
-    private List<String> confirmLine;
+    List<String> confirmLine;
     public final float[] play = new float[CHANNELS];
     /** The master's running fades: one per channel intensity and parameter (see {@link Fades}). */
     public final Fades fades = new Fades(play, playP);
@@ -1939,7 +1996,7 @@ public final class DeskEngine {
     /** [Capture] [Capture]: every later manual change is captured. */
     public boolean captureLatch;
     /** The last executed command line, for [Shift] & [Enter]. */
-    private List<String> lastLine = new ArrayList<>();
+    List<String> lastLine = new ArrayList<>();
     /** The last five executed command lines and channel sets: [Shift]&[Enter] / [Shift]&[At] loop through them. */
     private final java.util.ArrayList<List<String>> lineHist = new java.util.ArrayList<>();
     private List<String> repostShown, lastChansShown;
@@ -2063,7 +2120,7 @@ public final class DeskEngine {
                 if (parts != null) {
                     parts.forEach((pn, v) -> r.add("Part " + pn + ": " + LIBRARY.get(v[0]).name() + (v[1] > 0 ? "  address " + addrStr(v[1]) : "  unpatched")));
                 }
-                String at = attrTags(ch) + (preheat[ch] > 0 ? " Preheat " + preheat[ch] + "%" : "");
+                String at = attrTags(ch) + (preheat[ch] > 100 ? " Preheat Preset" : preheat[ch] > 0 ? " Preheat " + preheat[ch] + "%" : "");
                 r.add("Attributes: " + (at.isBlank() ? "none" : at.trim()));
             }
             case 5 -> {
@@ -2374,7 +2431,7 @@ public final class DeskEngine {
         for (int ch : chans) {
             for (int q = 0; q < NP; q++) {
                 if (!any || want[q]) {
-                    progP[ch][q] = HOME[q];
+                    progP[ch][q] = g3.homeValue(ch, q);
                 }
             }
         }
@@ -2745,6 +2802,7 @@ public final class DeskEngine {
 
     /** Setup > everything back to its default (Browser > Clear > Reset System). */
     public void resetSetup() {
+        g3.resetSetup();
         cueTime = downTime = 30;
         focusTime = colorTime = beamTime = -1;
         markTime = 0;
@@ -2799,14 +2857,22 @@ public final class DeskEngine {
         {"popupMagic", "User", "Displays: Popup Magic Sheet"}, {"popNavLock", "User", "Displays: Popup Nav Lock"},
         {"table", "Device", "Displays: Live opens in Table view"}, {"contrast", "Device", "Displays: High Contrast"},
         {"group5", "Device", "Displays: Group channels by 5"}};
+    /** Every Setup item: the engine's own, then the ones of {@link Gap3}. */
+    public static String[][] setupItems() {
+        List<String[]> all = new ArrayList<>(Arrays.asList(SETUP));
+        all.addAll(Arrays.asList(Gap3.SETUP));
+        List<String> order = List.of("System", "User", "Device");
+        all.sort(java.util.Comparator.comparingInt(x -> order.indexOf(x[1]))); // stable: the sections stay together
+        return all.toArray(new String[0][]);
+    }
     static final int[] TIME_STEPS = {0, 5, 10, 20, 30, 50, 80, 100, 150, 200};
 
     /** A Setup item's value as text. */
     public String setupValue(String key) {
         return switch (key) {
             case "cueTime" -> cueTime / 10F + " s";
-            case "backTime" -> backTime / 10F + " s";
-            case "goToTime" -> goToTime / 10F + " s";
+            case "backTime" -> backTime < 0 ? "[Cue] (the cue's own time)" : backTime / 10F + " s";
+            case "goToTime" -> goToTime < 0 ? "[Cue] (the cue's own time)" : goToTime / 10F + " s";
             case "sneakTime" -> sneakTime / 10F + " s";
             case "downTime" -> downTime / 10F + " s";
             case "focusTime" -> focusTime < 0 ? "Cue time" : focusTime / 10F + " s";
@@ -2845,7 +2911,7 @@ public final class DeskEngine {
             case "table" -> tableView ? "Yes" : "No";
             case "contrast" -> highContrast ? "Yes" : "No";
             case "group5" -> groupBy5 ? "Yes" : "No";
-            default -> "";
+            default -> g3.setupValue(key);
         };
     }
 
@@ -2853,8 +2919,8 @@ public final class DeskEngine {
     public void setupTap(String key) {
         switch (key) {
             case "cueTime" -> cueTime = nextStep(cueTime);
-            case "backTime" -> backTime = nextStep(backTime);
-            case "goToTime" -> goToTime = nextStep(goToTime);
+            case "backTime" -> backTime = backTime >= TIME_STEPS[TIME_STEPS.length - 1] ? -1 : nextStep(backTime);
+            case "goToTime" -> goToTime = goToTime >= TIME_STEPS[TIME_STEPS.length - 1] ? -1 : nextStep(goToTime);
             case "sneakTime" -> sneakTime = nextStep(sneakTime);
             case "downTime" -> downTime = nextStep(downTime);
             case "focusTime" -> focusTime = focusTime >= TIME_STEPS[TIME_STEPS.length - 1] ? -1 : nextStep(focusTime);
@@ -2905,9 +2971,9 @@ public final class DeskEngine {
             case "table" -> tableView = !tableView;
             case "contrast" -> highContrast = !highContrast;
             case "group5" -> groupBy5 = !groupBy5;
-            default -> { }
+            default -> g3.setupTap(key);
         }
-        for (String[] s : SETUP) {
+        for (String[] s : setupItems()) {
             if (s[0].equals(key)) {
                 message = s[2] + ": " + setupValue(key);
             }
@@ -2973,6 +3039,8 @@ public final class DeskEngine {
             if (fxDelayMan.containsKey(r.effect())) {
                 h.delay.put(r.effect(), fxDelayMan.get(r.effect()));
             }
+            h.ov.keySet().removeIf(k -> k / 100000L == r.effect());
+            fx.overridesFull(r.effect()).forEach((k, v) -> h.ov.put(r.effect() * 100000L + k, v));
         }
     }
 
@@ -2995,6 +3063,19 @@ public final class DeskEngine {
             for (var en : h.bpm.entrySet()) {
                 if (en.getKey() / 100000L == n && en.getKey() % 100000L > 0) {
                     fx.overrideBpm(n, new int[] {(int) (en.getKey() % 100000L) - 1}, en.getValue());
+                }
+            }
+        }
+        if (h != null && !h.ov.isEmpty()) {
+            // Effect Status overrides the cue was recorded with (Size, H / V Form, Axis, and the Rate as a percent)
+            for (var en : h.ov.entrySet()) {
+                if (en.getKey() / 100000L == n) {
+                    int k = (int) (en.getKey() % 100000L);
+                    for (int w = 0; w < Effects.OV_N; w++) {
+                        if (en.getValue()[w] != Effects.UNSET) {
+                            fx.override(n, k == 0 ? null : new int[] {k - 1}, w, en.getValue()[w]);
+                        }
+                    }
                 }
             }
         }
@@ -3679,6 +3760,9 @@ public final class DeskEngine {
                 l.add("Master: " + LC_MASTER_NAMES[masterType(n)]);
                 l.add("Assert: " + (listProp(n, L_ASSERT) ? "On" : "Off"));
                 l.add("Mode: " + (listProp(n, L_HTP) ? "HTP" : "LTP"));
+                l.add("Phantom: " + (g3.phantom(n) ? "On" : "Off") + "   (Go does not change the selected cue)");
+                l.add("Background Priority: " + g3.bgPriority(n));
+                l.add("OOS Sync: " + (listProp(n, Gap3.L_OOS) ? "On" : "Off") + "   Executes: " + g3.listExec.getOrDefault(n, List.of()));
                 l.add("Tap a property to change it.");
             }
             case "CUE" -> {
@@ -3695,6 +3779,7 @@ public final class DeskEngine {
                     mv += b ? 1 : 0;
                 }
                 l.add("Label: " + c.label);
+                l.add("Triggers: " + (g3.triggerList(c).isEmpty() ? "none" : g3.triggerList(c)));
                 l.add("Channels up: " + on + "    Moves: " + mv);
                 l.add("Time: " + c.up / 10F + " / " + c.down / 10F + "    Delay: " + c.delay / 10F + (c.follow >= 0 ? "    Follow: " + c.follow / 10F : "")
                         + (c.hang >= 0 ? "    Hang: " + c.hang / 10F : ""));
@@ -5957,7 +6042,8 @@ public final class DeskEngine {
     public final int[] progTime = newMinus(CHANNELS * 4);
     public final boolean[] progAssert = new boolean[CHANNELS], progMark = new boolean[CHANNELS];
     /** A cue's {Execute} macro, run on the next tick. */
-    private int queuedMacro = -1;
+    /** Macros cue and submaster triggers fired, waiting for the next tick. */
+    private final java.util.ArrayDeque<Integer> queuedMacros = new java.util.ArrayDeque<>();
 
     /** Keys {Learn} does not record (Eos: Macro, arrows, Escape, Select keys). */
     private static final java.util.Set<String> MACRO_UNLEARNED = java.util.Set.of("MACRO", "ESC", "UP", "PGDOWN", "PGLEFT", "PGRIGHT",
@@ -5967,6 +6053,11 @@ public final class DeskEngine {
     private static final class MacroRun {
         List<String> steps;
         int pc, wait;
+        /** Runs in the background (its keys leave the command line and the selection alone), and what it waits for: {Wait for Entr} /
+         * {Wait for Input}; its own command line and selection while it is in the background. */
+        boolean bg, waitEnter, waitInput;
+        List<String> tok = new ArrayList<>();
+        int[] sel = new int[0];
         final java.util.ArrayDeque<int[]> loops = new java.util.ArrayDeque<>();
     }
 
@@ -5979,13 +6070,47 @@ public final class DeskEngine {
 
     /** Starts macro n (its keys run with {Loop Begin}, {Loop End} and {Wait} honoured, a step at a time on the ticks). */
     public void startMacro(int n) {
+        startMacro(n, false);
+    }
+
+    /** {@code fromCue}: a cue, a submaster or the startup fires it: a Default mode macro then runs in the background, and one aimed at
+     * another device (Target Device) does not run here. */
+    public void startMacro(int n, boolean fromCue) {
         List<String> m = macros.get(n);
-        if (m == null || macroRuns.size() >= 8) {
+        if (m == null || macroRuns.size() >= 8 || fromCue && g3.macroTarget(n) == 2) {
             return;
         }
         MacroRun r = new MacroRun();
         r.steps = List.copyOf(m);
+        int mode = g3.macroMode(n);
+        r.bg = mode == 1 || mode == 0 && fromCue;
         macroRuns.add(r);
+    }
+
+    /** [Enter] / [Macro] press: a macro waiting for it goes on. True when one did (the key is spent). */
+    boolean macroResume(boolean enter) {
+        if (inMacro) {
+            return false;
+        }
+        boolean any = false;
+        for (MacroRun r : macroRuns) {
+            if (enter && r.waitEnter) {
+                r.waitEnter = false;
+                any = true;
+            } else if (!enter && r.waitInput) {
+                r.waitInput = false;
+                any = true;
+            }
+        }
+        if (any) {
+            message = enter ? "Macro goes on" : "Macro goes on (input done)";
+        }
+        return any;
+    }
+
+    /** The macros run to their first wait now (power off). */
+    void runMacrosNow() {
+        stepMacros();
     }
 
     /** Runs the macros up to their next {Wait}. */
@@ -6000,8 +6125,23 @@ public final class DeskEngine {
                     r.wait--;
                     continue;
                 }
+                if (r.waitEnter || r.waitInput) {
+                    continue;
+                }
+                List<String> savedTok = null;
+                int[] savedSel = null;
+                String savedMsg = null;
+                if (r.bg) {
+                    // a background macro leaves the command line, the selection and the message of the desk alone
+                    savedTok = new ArrayList<>(tokens);
+                    savedSel = selection;
+                    savedMsg = message;
+                    tokens.clear();
+                    tokens.addAll(r.tok);
+                    selection = r.sel;
+                }
                 int budget = 4000;
-                while (r.pc < r.steps.size() && r.wait <= 0 && budget-- > 0 && macroRuns.contains(r)) {
+                while (r.pc < r.steps.size() && r.wait <= 0 && !r.waitEnter && !r.waitInput && budget-- > 0 && macroRuns.contains(r)) {
                     String k = r.steps.get(r.pc++);
                     switch (k) {
                         case "LOOPB" -> {
@@ -6019,11 +6159,21 @@ public final class DeskEngine {
                             }
                         }
                         case "WAITK" -> r.wait = Math.max(0, macroNumber(r)[0] * 2); // tenths of seconds -> ticks (20 a second)
+                        case "WAITENT" -> r.waitEnter = true;
+                        case "WAITINP" -> r.waitInput = true;
                         case "MACRO" -> { }
                         default -> key(k);
                     }
                 }
-                if (r.pc >= r.steps.size() && r.wait <= 0) {
+                if (r.bg) {
+                    r.tok = new ArrayList<>(tokens);
+                    r.sel = selection;
+                    tokens.clear();
+                    tokens.addAll(savedTok);
+                    selection = savedSel;
+                    message = savedMsg;
+                }
+                if (r.pc >= r.steps.size() && r.wait <= 0 && !r.waitEnter && !r.waitInput) {
                     macroRuns.remove(r);
                 }
             }
@@ -6092,8 +6242,8 @@ public final class DeskEngine {
      */
     public Playback ownerPb(int ch) {
         long best = masterReleasing ? 0 : masterMoved[ch];
-        int bp = priority(list);
         boolean bbg = listProp(list, L_BACKGROUND);
+        int bp = bbg ? g3.bgPriority(list) : priority(list); // Background lists compare their Background Priority
         Playback o = null;
         boolean solo = false;
         for (Playback p : others) {
@@ -6104,7 +6254,7 @@ public final class DeskEngine {
                 continue;
             }
             boolean pbg = listProp(p.list, L_BACKGROUND);
-            int pp = priority(p.list);
+            int pp = pbg ? g3.bgPriority(p.list) : priority(p.list);
             boolean wins;
             if (best <= 0 && o == null) {
                 wins = true; // the master has not moved it
@@ -6180,7 +6330,8 @@ public final class DeskEngine {
                 v = Math.max(v, play[ch]);
             }
         }
-        if (preheat[ch] > 0 && v < preheat[ch]) {
+        int phl = g3.preheatLevel(ch);
+        if (phl > 0 && v < phl) {
             boolean warm = false;
             if (!fading()) {
                 Integer p = pending();
@@ -6197,7 +6348,7 @@ public final class DeskEngine {
                 }
             }
             if (warm) {
-                v = preheat[ch]; // the next cue is a preheat cue: the lamp warms up before it comes up
+                v = phl; // the next cue is a preheat cue: the lamp warms up before it comes up
             }
         }
         return v;
@@ -6446,7 +6597,7 @@ public final class DeskEngine {
     }
 
     /** The next recorded preset after n (0 = none, after the last). */
-    private int nextPreset(int n) {
+    int nextPreset(int n) {
         Integer k = palettes.get("PRESET").higherKey(n);
         return k == null ? 0 : k;
     }
@@ -6718,7 +6869,7 @@ public final class DeskEngine {
             switch (a) {
                 case "HOME" -> {
                     for (int q = 0; q < NP; q++) {
-                        progP[ch][q] = HOME[q];
+                        progP[ch][q] = g3.homeValue(ch, q);
                     }
                 }
                 case "CENTER" -> {
@@ -6978,7 +7129,7 @@ public final class DeskEngine {
         for (int ch : selection) {
             for (int q : ENC_PARAMS[page]) {
                 if (q != INT) {
-                    progP[ch][q] = HOME[q];
+                    progP[ch][q] = g3.homeValue(ch, q);
                 }
             }
         }
@@ -7097,6 +7248,9 @@ public final class DeskEngine {
         if (encFine) {
             delta = Integer.signum(delta);
         }
+        if (g3.fxEncoder(i, delta)) {
+            return; // an effect is selected: the encoders are its Rate, Size, Shape and Axis
+        }
         cancelSneak(selection);
         if (xyzActive() && !blind) {
             if (i < 3) {
@@ -7178,13 +7332,14 @@ public final class DeskEngine {
             }
         }
         boolean moved = tickFade();
-        if (queuedMacro >= 0) {
-            int qm = queuedMacro;
-            queuedMacro = -1;
-            startMacro(qm);
+        while (!queuedMacros.isEmpty()) {
+            startMacro(queuedMacros.poll(), true);
         }
         stepMacros();
         tickSubSneak();
+        g3.tickSubs();
+        g3.tickFades();
+        g3.tickStartup();
         if (pathPlay) {
             pathScrub = Math.min(100, pathScrub + 2.5F);
             pathPlay = pathScrub < 100;
@@ -7283,7 +7438,7 @@ public final class DeskEngine {
 
     /** Starts a sneak on {@code chans}: intensity to {@code to} (-1 background), parameters back to the background too
      * when {@code params}. Time in tenths of a second, 0 = at once. */
-    private void sneak(int[] chans, int to, boolean params, int tenths) {
+    void sneak(int[] chans, int to, boolean params, int tenths) {
         int ticks = Math.max(0, tenths * 2);
         for (int ch : chans) {
             if (captured[ch]) {
@@ -7486,7 +7641,7 @@ public final class DeskEngine {
             pendingKey = mc == null ? -1 : linkAfter(cues, list, manualKey, loopsLeft);
             syncFx(list, cues, current, true);
             if (mc != null) {
-                queuedMacro = mc.execMacro >= 0 && macros.containsKey(mc.execMacro) ? mc.execMacro : queuedMacro;
+                g3.inSeq = true;
                 fireExecutes(mc, list);
             }
             markNext();
@@ -7536,8 +7691,10 @@ public final class DeskEngine {
         boolean inSeq = after != null && after == cue || goMovesOnly;
         long stamp = ++moveStamp;
         masterReleasing = false;
-        selCue = cue;
-        viewList = -1;
+        if (!g3.phantom(list)) {
+            selCue = cue; // a Phantom cue list: Go leaves the cue selected on the command line alone
+            viewList = -1;
+        }
         current = cue;
         playList = list;
         playKey = cue;
@@ -7554,10 +7711,8 @@ public final class DeskEngine {
         fades.partial = 1;
         syncFx(list, cues, cue, inSeq);
         if (!goMinusLinks) {
-            if (c.execMacro >= 0 && macros.containsKey(c.execMacro)) {
-                queuedMacro = c.execMacro; // {Execute}: the cue fires its macro
-            }
-            fireExecutes(c, list);
+            g3.inSeq = inSeq;
+            fireExecutes(c, list); // {Execute}: the cue fires its macros, cues, snapshots
         }
         fadeTicks = longest;
         sinceGo = 0;
@@ -7618,7 +7773,7 @@ public final class DeskEngine {
                 int[] chans = Arrays.copyOfRange(r, 1, r.length);
                 boolean running = fx.running.stream().anyMatch(x -> x.src() == l && x.stopAt() < 0 && x.effect() == r[0]
                         && Arrays.equals(x.chans(), chans));
-                if ((!running || (fx.effects.containsKey(r[0]) && (fx.effects.get(r[0]).attrs & Effects.REPEAT_ON_GO) != 0))
+                if ((!running || c.fxh.restart.contains(r[0]) || (fx.effects.containsKey(r[0]) && (fx.effects.get(r[0]).attrs & Effects.REPEAT_ON_GO) != 0))
                         && fx.effects.containsKey(r[0])) {
                     startHeld(c.fxh, c, r[0], chans, l); // Repeat on Go starts it again; otherwise a running effect is left alone
                 }
@@ -7644,8 +7799,9 @@ public final class DeskEngine {
             }
             boolean running = fx.running.stream().anyMatch(r -> r.src() == l && r.stopAt() < 0 && r.effect() == en.getKey()
                     && Arrays.equals(r.chans(), en.getValue()));
-            if (!running) {
-                Cue oc = fxOrigin(cs, key, en.getKey());
+            Cue oc = running && key != null && cs.get(key) != null && cs.get(key).fxh.restart.contains(en.getKey()) ? cs.get(key) : null;
+            if (!running || oc != null && fxOrigin(cs, key, en.getKey()) == oc) {
+                oc = fxOrigin(cs, key, en.getKey()); // {Restart Effect}: the cue that runs it starts it again when it fires
                 startHeld(oc == null ? null : oc.fxh, oc, en.getKey(), en.getValue(), l);
             }
         }
@@ -7729,6 +7885,10 @@ public final class DeskEngine {
                 return c.linkKey;
             }
             loops.remove(cue);
+            if (c.goAfterLoop) {
+                Integer nx = cs.higherKey(cue); // {Go After Loop}: the sequence ends, the next cue after this one goes pending
+                return nx == null ? -1 : nx;
+            }
         }
         return -1;
     }
@@ -7750,16 +7910,16 @@ public final class DeskEngine {
     }
 
     /** A cue's {Execute} macro runs on the next tick. */
-    void queueMacro(int n) {
+    public void queueMacro(int n) {
         if (n >= 0 && macros.containsKey(n)) {
-            queuedMacro = n;
+            queuedMacros.add(n);
         }
     }
 
     private void fadeTo(int cue) {
         Cue c = cues.get(cue);
         if (c.timeDis) {
-            fadeTo(cue, 0, 0, 0); // Time Disable: the cue is a cut
+            fadeTo(cue, g3.tdTime, g3.tdTime, 0); // Time Disable: the cue is a cut (Setup > Timing Disable Time, 0 by default)
             return;
         }
         if (tempTime >= 0 && tempKey == cue) {
@@ -7788,13 +7948,7 @@ public final class DeskEngine {
         }
         execDepth++;
         try {
-            if (c.execCue >= 0 && c.execList >= 0 && lists.containsKey(c.execList) && lists.get(c.execList).containsKey(c.execCue)
-                    && !(c.execList == fromList && lists.get(fromList).get(c.execCue) == c)) {
-                runCueOnList(c.execList, c.execCue, -1, -1, 0, true);
-            }
-            if (c.execSnap >= 0 && snapshots.containsKey(c.execSnap)) {
-                recallSnapshot(snapshots.get(c.execSnap));
-            }
+            g3.fire(c, fromList);
         } finally {
             execDepth--;
         }
@@ -7822,7 +7976,7 @@ public final class DeskEngine {
         if (next == null) {
             int g = goFromLast(list);
             if (g == 1) {
-                cueOutMaster(backTime, false);
+                cueOutMaster(Math.max(0, backTime), false);
                 message = "Go: Cue Out";
             } else if (g == 3) {
                 releaseMaster();
@@ -7887,7 +8041,7 @@ public final class DeskEngine {
 
     /** Restore Background: the master lets go of its channels as its values fade out (a background list comes back). */
     private void releaseMaster() {
-        fadeAllOut(fades, backTime, false);
+        fadeAllOut(fades, Math.max(0, backTime), false);
         syncFx(list, cues, null);
         autoGoAt = -1;
         current = -1;
@@ -7900,20 +8054,20 @@ public final class DeskEngine {
     /** One list's Go To Cue 0 / Out: the master's list, or the playback that has the list loaded. */
     private boolean cueOutList(int l, boolean paramsHome) {
         if (l == list) {
-            cueOutMaster(goToTime, paramsHome);
+            cueOutMaster(Math.max(0, goToTime), paramsHome);
             return true;
         }
         Playback p = playbackOf(l);
         if (p == null) {
             return l == list || lists.containsKey(l);
         }
-        p.cueOut(this, ++moveStamp, goToTime, paramsHome);
+        p.cueOut(this, ++moveStamp, Math.max(0, goToTime), paramsHome);
         return true;
     }
 
     /** Runs cue {@code key} of list {@code l} on the playback that has the list loaded (the master, a fader, else a background
      * playback with no fader that owns its channels like one). Times in tenths; negative = the cue's own. */
-    void runCueOnList(int l, int key, int up, int down, int delay, boolean ownTimes) {
+    public void runCueOnList(int l, int key, int up, int down, int delay, boolean ownTimes) {
         Cue c = lists.get(l).get(key);
         if (l == list) {
             if (ownTimes) {
@@ -7932,7 +8086,7 @@ public final class DeskEngine {
         }
         long stamp = ++moveStamp;
         if (ownTimes) {
-            p.fadeTo(this, key, stamp, c.timeDis ? 0 : c.up, c.timeDis ? 0 : c.down, c.timeDis ? 0 : c.delay);
+            p.fadeTo(this, key, stamp, c.timeDis ? g3.tdTime : c.up, c.timeDis ? g3.tdTime : c.down, c.timeDis ? g3.tdTime : c.delay);
         } else {
             p.goTo(this, key, stamp, up, down, delay, false);
         }
@@ -8017,11 +8171,11 @@ public final class DeskEngine {
             boolean out = t.get(0).equals("OUT");
             // a list in Solo Mode is left alone (Eos: Solo Mode pulls a list out of the others)
             if (!listProp(list, L_SOLO)) {
-                cueOutMaster(goToTime, out);
+                cueOutMaster(Math.max(0, goToTime), out);
             }
             for (Playback p : others) {
                 if (!listProp(p.list, L_SOLO)) {
-                    p.cueOut(this, ++moveStamp, goToTime, out);
+                    p.cueOut(this, ++moveStamp, Math.max(0, goToTime), out);
                 }
             }
             message = out ? "Go To Cue Out" : "Go To Cue 0";
@@ -8100,7 +8254,12 @@ public final class DeskEngine {
                 runCueOnList(gl, key, up, dn, 0, false);
             }
         } else {
-            runCueOnList(gl, key, goToTime, goToTime, 0, false);
+            if (goToTime < 0) {
+                Cue gc = lists.get(gl).get(key); // Setup: Go To Cue Time = [Cue]: the cue's own time
+                runCueOnList(gl, key, gc.up, gc.down, gc.delay, false);
+            } else {
+                runCueOnList(gl, key, goToTime, goToTime, 0, false);
+            }
         }
         message = "Go To Cue " + (gl == 1 ? "" : gl + "/") + cueName(key)
                 + (goAt < 1 ? " at " + Math.round(goAt * 100) : "") + (goMovesOnly ? " moves only" : "");
@@ -8277,9 +8436,7 @@ public final class DeskEngine {
 
     /** Fires what a cue links to when it runs: its macro, the cue it executes and the snapshot. */
     private void fireLinks(Cue c, int l) {
-        if (c.execMacro >= 0 && macros.containsKey(c.execMacro)) {
-            queuedMacro = c.execMacro;
-        }
+        g3.inSeq = false;
         fireExecutes(c, l);
     }
 
@@ -8292,8 +8449,9 @@ public final class DeskEngine {
             }
             for (int q = 0; q < NP; q++) {
                 if (paramsHome) {
-                    if (Math.abs(f.targetP(i, q) - HOME[q]) > 0.001F) {
-                        f.moveP(i, q, HOME[q], 0, tk);
+                    int hv = g3.homeValue(i, q);
+                    if (Math.abs(f.targetP(i, q) - hv) > 0.001F) {
+                        f.moveP(i, q, hv, 0, tk);
                     }
                 } else {
                     f.holdP(i, q);
@@ -8324,7 +8482,8 @@ public final class DeskEngine {
         }
         autoGoAt = -1;
         Integer prev = current < 0 ? null : cues.lowerKey(current);
-        int bt = cut ? 0 : backTime;
+        int bt = cut ? 0 : Math.max(0, backTime);
+        boolean backCue = !cut && backTime < 0; // Setup: Back Time = [Cue]: the destination cue's own time
         if (prev == null) {
             switch (backFromFirst(list)) {
                 case 0 -> message = "Back: no previous cue";
@@ -8332,7 +8491,11 @@ public final class DeskEngine {
                     if (cues.isEmpty() || current < 0) {
                         message = "Back: no previous cue";
                     } else {
-                        fadeTo(cues.lastKey(), bt, bt, 0);
+                        if (backCue) {
+                            fadeTo(cues.lastKey());
+                        } else {
+                            fadeTo(cues.lastKey(), bt, bt, 0);
+                        }
                         message = "Back to Cue " + list + "/" + cueName(cues.lastKey());
                     }
                 }
@@ -8345,7 +8508,11 @@ public final class DeskEngine {
             }
             return;
         }
-        fadeTo(prev, bt, bt, 0);
+        if (backCue) {
+            fadeTo(prev);
+        } else {
+            fadeTo(prev, bt, bt, 0);
+        }
         message = "Back to Cue " + list + "/" + cueName(prev) + (cut ? " (cut)" : "");
     }
 
@@ -8803,7 +8970,7 @@ public final class DeskEngine {
         return isNumber(t);
     }
 
-    private static boolean isNumber(String t) {
+    static boolean isNumber(String t) {
         return !t.isEmpty() && (Character.isDigit(t.charAt(0)) || t.charAt(0) == '.');
     }
 
@@ -8815,6 +8982,9 @@ public final class DeskEngine {
             key0(k);
         }
         linkAbout();
+        if (k.equals("UPDATE") && tokens.size() == 1 && tokens.get(0).equals("UPDATE") && !inMacro) {
+            g3.updateKey(); // the Update dialog: what the update will touch
+        }
     }
 
     private void key0(String k) {
@@ -8851,7 +9021,7 @@ public final class DeskEngine {
                 default -> k;
             };
         }
-        if (gap2Key(k)) {
+        if (g3.key(k) || gap2Key(k)) {
             return;
         }
         if (tempLoad >= 0) {
@@ -10576,12 +10746,13 @@ public final class DeskEngine {
                 // Patch: [chans] {Preheat} n [Enter]: the channels' preheat level ({Preheat} [Enter] alone clears it)
                 int pi = t.indexOf("PREHEAT");
                 int[] sel = parseSelection(new ArrayList<>(t.subList(0, pi)));
-                int v = pi + 1 < t.size() ? (int) Math.max(0, Math.min(100, number(t, pi + 1))) : 0;
+                boolean preheatPre = pi + 1 < t.size() && t.get(pi + 1).equals("PRESET"); // {Preheat} {Preset}: the Setup > System > Preheat Preset
+                int v = preheatPre ? 101 : pi + 1 < t.size() ? (int) Math.max(0, Math.min(100, number(t, pi + 1))) : 0;
                 for (int ch : sel) {
                     preheat[ch] = v;
                 }
                 selection = sel;
-                message = "Preheat " + v + "%: " + channelRange(sel);
+                message = (preheatPre ? "Preheat: the Preheat Preset" : "Preheat " + v + "%") + ": " + channelRange(sel);
             } else if (t.size() >= 2 && t.get(t.size() - 1).equals("BLOCK") && (t.get(0).equals("CHAN") || isNumber(t.get(0)))) {
                 int[] sel = parseSelection(new ArrayList<>(t.subList(0, t.size() - 1)));
                 selection = sel;
@@ -10921,6 +11092,8 @@ public final class DeskEngine {
                 learning = (int) number(t, t.size() > 1 && t.get(1).equals("MACRO") ? 2 : 1);
                 macros.put(learning, new ArrayList<>());
                 message = "Learning Macro " + learning + " (press Learn to end)";
+            } else if (!t.isEmpty() && t.get(0).equals("MACRO") && copy < 0 && g3.macroProp(t)) {
+                return;
             } else if (!t.isEmpty() && t.get(0).equals("MACRO") && copy < 0) {
                 int mn = (int) number(t, 1);
                 if (!macros.containsKey(mn)) {
@@ -10938,6 +11111,10 @@ public final class DeskEngine {
                     return;
                 }
                 int n = (int) number(t, effect + 1);
+                if (effect + 2 < t.size() && g3.fxVerb(t.get(effect + 2)) && fxEdit != n) {
+                    g3.fxStatus(t, effect, sel, n); // Effect Status: Rate, Size, Forms, Axis, Attributes, Restart Effect
+                    return;
+                }
                 if (effect + 2 < t.size() && t.get(effect + 2).equals("BPM")) {
                     // [Effect] n [BPM] 120: the cycle time from a tempo (a cycle per beat)
                     if (!fx.effects.containsKey(n)) {
@@ -10978,6 +11155,7 @@ public final class DeskEngine {
                     fxEdit = n;
                     fxStep = 0;
                     softPage = 0;
+                    g3.fxSelect(n);
                     displays.openAuto(1, Displays.EFFECTS);
                     syncMode();
                     message = "Effect " + n + " editor: " + Effects.TYPES[fx.effects.get(n).type] + " (Done to leave)";
@@ -10995,6 +11173,9 @@ public final class DeskEngine {
                     message = "Effect " + n + " (" + Effects.TYPES[fx.effects.get(n).type] + ") on " + sel.length + " ch";
                 }
                 selection = sel;
+                if (!out) {
+                    g3.fxSelect(n); // the encoders are this effect's Rate, Size, Shape and Axis
+                }
             } else if (copy > 0) {
                 copyMove(t.subList(0, copy), t.get(copy).equals("MOVE"), t.subList(copy + 1, t.size()));
             } else if (rec > 0) {
@@ -11149,6 +11330,10 @@ public final class DeskEngine {
                         message = "Blind: " + blindTitle();
                         return;
                     }
+                    if (t.size() >= 3 && t.get(2).equals("EXECUTE")) {
+                        g3.execute(t, 2, null, s); // [Sub] n [Execute] ...: the sub's triggers
+                        return;
+                    }
                     if (t.size() == 4 && t.get(2).equals("MACRO") && isNumber(t.get(3))) {
                         // M4: [Sub] n [Macro] m: the sub's button fires the macro (Macro 0 unlinks)
                         subMacro[s] = (int) number(t, 3);
@@ -11277,7 +11462,7 @@ public final class DeskEngine {
         }
     }
 
-    private static double number(List<String> t, int i) {
+    static double number(List<String> t, int i) {
         if (i >= t.size() || !isNumber(t.get(i))) {
             throw new IllegalArgumentException("expected a number");
         }
@@ -11288,7 +11473,7 @@ public final class DeskEngine {
         }
     }
 
-    private static int cueKey(List<String> t, int i) {
+    static int cueKey(List<String> t, int i) {
         int k = (int) Math.round(number(t, i) * 1000);
         if (k <= 0 || k > 9_999_999) {
             throw new IllegalArgumentException("bad cue number");
@@ -11915,6 +12100,9 @@ public final class DeskEngine {
             return;
         }
         int v = level(value);
+        if (g3.manualLevel(chans, v)) {
+            return; // Setup > Manual Timing: the change fades in the time of Intensity Up / Down
+        }
         for (int ch : chans) {
             prog[ch] = v;
         }
@@ -12246,6 +12434,9 @@ public final class DeskEngine {
                 subNoRec[to] = subNoRec[from];
                 subNoGM[to] = subNoGM[from];
                 subMacro[to] = subMacro[from];
+                if (g3.subTrig.containsKey(from)) {
+                    g3.subTrig.put(to, new ArrayList<>(g3.subTrig.get(from).stream().map(int[]::clone).toList()));
+                }
                 subUp[to] = subUp[from];
                 subDwell[to] = subDwell[from];
                 subDown[to] = subDown[from];
@@ -12431,7 +12622,7 @@ public final class DeskEngine {
         return selElems != null && selElemsFor != null && Arrays.equals(chans, selElemsFor) ? selElems : null;
     }
 
-    private int[] parseSelection(List<String> t) {
+    int[] parseSelection(List<String> t) {
         if (t.contains("LPAREN") || t.contains("RPAREN")) {
             // G2: ( ... ) makes a subgroup: its channels are one element
             List<String> plain = new ArrayList<>();
@@ -13107,6 +13298,15 @@ public final class DeskEngine {
 
     /** Update: puts the manual values into the current cue (tracking or cue only), then clears them. */
     private void update(List<String> t) {
+        t = g3.takeKinds(t); // [Update] [Color Palette]: that target is left out of the Update dialog
+        try {
+            update0(t);
+        } finally {
+            g3.updSkip.clear();
+        }
+    }
+
+    private void update0(List<String> t) {
         if (!t.isEmpty() && palKind(t.get(0)) >= 0) {
             List<String> pt = new ArrayList<>(t);
             palUpdLast = pt.remove("LASTREF");
@@ -13223,10 +13423,10 @@ public final class DeskEngine {
     }
 
     /** List and cue number parsed by {@link #cueRef}. */
-    private int refKey;
+    int refKey;
 
     /** Reads "n" or "list / n" at {@code i}; switches to that list; returns the index after it. */
-    private int cueRef(List<String> t, int i) {
+    int cueRef(List<String> t, int i) {
         if (i + 2 < t.size() && t.get(i + 1).equals("SLASH") && isNumber(t.get(i + 2))) {
             // "list / n": the master playback stays on its list; only the list the displays show changes
             refList = (int) number(t, i);
@@ -13240,7 +13440,7 @@ public final class DeskEngine {
     }
 
     /** The list parsed by the last {@link #cueRef}. */
-    private int refList;
+    int refList;
     /** The list the PSD and the cue commands work on, when not the master's (-1 = the master's). */
     public int viewList = -1;
 
@@ -13430,29 +13630,8 @@ public final class DeskEngine {
                 continue;
             }
             if (tk.equals("EXECUTE")) {
-                // {Execute} Macro n / Cue l / n / Snapshot n: what the cue fires when it runs; {Execute} alone removes them
-                int j = i + 1;
-                if (j < t.size() && t.get(j).equals("CUE")) {
-                    int k2 = cueRef(t, j + 1);
-                    c.execList = refList;
-                    c.execCue = refKey;
-                    i = k2;
-                } else if (j < t.size() && t.get(j).equals("SNAPSHOT")) {
-                    c.execSnap = j + 1 < t.size() && isNumber(t.get(j + 1)) ? (int) number(t, j + 1) : -1;
-                    i = j + 1 < t.size() && isNumber(t.get(j + 1)) ? j + 2 : j + 1;
-                } else {
-                    if (j < t.size() && t.get(j).equals("MACRO")) {
-                        j++;
-                    }
-                    boolean num = j < t.size() && isNumber(t.get(j));
-                    c.execMacro = num ? (int) number(t, j) : -1;
-                    if (!num) {
-                        c.execList = -1;
-                        c.execCue = -1;
-                        c.execSnap = -1;
-                    }
-                    i = num ? j + 1 : j;
-                }
+                // {Execute} [+ / -] Macro n / Cue l / n / Snapshot n / Go After Loop: the cue's triggers (Eos p.608)
+                i = g3.execute(t, i, c, -1);
                 continue;
             }
             if (tk.equals("DELAY") && i + 2 < t.size() && t.get(i + 1).equals("SLASH")) {
@@ -13732,7 +13911,7 @@ public final class DeskEngine {
 
     /** Channels a selective store records (null: all). */
     private int[] storeOnly;
-    private boolean confirmed;
+    boolean confirmed;
 
     /** Selective store by category (bits 1 intensity, 2 focus, 4 color, 8 beam; -1 all) and by single parameter (index q + 1), and
      * what a negative store leaves out; Rem Dim Record stores the channels not selected at 0. */
@@ -13796,7 +13975,8 @@ public final class DeskEngine {
             System.arraycopy(r.chans(), 0, run, 1, r.chans().length);
             c.fxRuns.removeIf(x -> x[0] == r.effect());
             c.stopFx.remove(Integer.valueOf(r.effect()));
-            if (!Arrays.equals(fxBefore.get(r.effect()), r.chans())) {
+            g3.recordRestart(c, r.effect());
+            if (!Arrays.equals(fxBefore.get(r.effect()), r.chans()) || fx.attrOv.contains(r)) {
                 c.fxRuns.add(run);
                 Effects.Effect se = fx.settings(r);
                 if (se != null) {
@@ -13809,6 +13989,8 @@ public final class DeskEngine {
             // Eos p.663: a BPM override on the running effect is recorded with the cue (it is the cue's, not the effect's)
             c.fxh.bpm.keySet().removeIf(k -> k / 100000L == r.effect());
             fx.overridesOf(r.effect()).forEach((k, v) -> c.fxh.bpm.put(r.effect() * 100000L + k, v));
+            c.fxh.ov.keySet().removeIf(k -> k / 100000L == r.effect());
+            fx.overridesFull(r.effect()).forEach((k, v) -> c.fxh.ov.put(r.effect() * 100000L + k, v));
         }
         if (cueFxStopAll && !fxBefore.isEmpty()) {
             c.stopAllFx = true;
@@ -14109,8 +14291,8 @@ public final class DeskEngine {
             for (int slot = 0; slot <= NP; slot++) {
                 int ref = progRef[ch][slot];
                 boolean manual = slot == 0 ? prog[ch] >= 0 : progP[ch][slot - 1] >= 0;
-                if (ref < 0 || !manual) {
-                    continue;
+                if (ref < 0 || !manual || g3.updSkip.contains(refKind(ref))) {
+                    continue; // (a target left out of the Update dialog is not updated)
                 }
                 int[] pv = palettes.get(PAL_KINDS[refKind(ref)]).get(refNum(ref));
                 if (pv != null) {
@@ -14189,6 +14371,10 @@ public final class DeskEngine {
                 showList(l);
                 message = "Cue list " + l + " selected";
             }
+            return;
+        }
+        if (t.size() >= 3 && isNumber(t.get(0)) && t.get(1).equals("SLASH") && t.get(2).equals("EXECUTE")) {
+            g3.listExecute((int) number(t, 0), t, 2); // [Cue] l [/] {Execute} ...: a cue list's triggers
             return;
         }
         CueSet cs = cueSet(t, 0, false);
@@ -14350,6 +14536,7 @@ public final class DeskEngine {
                 subInhibit[s] = false;
                 subFxMode[s] = 0;
                 subMacro[s] = 0;
+                g3.subTrig.remove(s);
                 subPrio[s] = 0;
                 subLtp[s] = false;
                 subExcl[s] = false;
@@ -14562,6 +14749,7 @@ public final class DeskEngine {
         tag.putIntArray("preheat", preheat);
         tag.putInt("updateMode", updateMode);
         tag.putIntArray("recDef", new int[] {autoPlayback ? 1 : 0, recFxInPresets ? 1 : 0, breakNested ? 1 : 0, updateLastRef ? 1 : 0, intCueOnly ? 1 : 0});
+        g3.save(tag);
         tag.putInt("recFilter", recFilter);
         tag.putBoolean("emgEarliest", emergencyEarliest);
         tag.putInt("psdFormat", psdFormat);
@@ -14764,6 +14952,12 @@ public final class DeskEngine {
                 c.putByteArray("iblockCh", bits(q.iblockCh));
                 c.putIntArray("eosAttr2", new int[] {q.fdelay, q.cdelay, q.bdelay, q.execMacro});
                 c.putIntArray("eosAttr3", new int[] {q.manualTime ? 1 : 0, q.timeDis ? 1 : 0, q.sceneEnd ? 1 : 0, q.execList, q.execCue, q.execSnap});
+                if (!q.xtrig.isEmpty()) {
+                    c.putIntArray("xtrig", q.xtrig.stream().flatMapToInt(x -> java.util.stream.IntStream.of(x)).toArray());
+                }
+                if (q.goAfterLoop) {
+                    c.putBoolean("goAfterLoop", true);
+                }
                 c.putString("note", q.note);
                 c.putBoolean("preheat", q.preheat);
                 putSparse(c, "chTime", q.chTime, -1);
@@ -15157,6 +15351,8 @@ public final class DeskEngine {
         popNavLock = !tag.contains("popNavLock") || tag.getBoolean("popNavLock");
         displays.navLock = popNavLock;
         popupMagic = tag.getInt("popupMagic");
+        g3.load(tag);
+        g3.loaded();
         int[] st = tag.getIntArray("setupTimes");
         if (st.length == 4) {
             cueTime = st[0];
@@ -15489,6 +15685,11 @@ public final class DeskEngine {
                         cue.execCue = ea3[4];
                         cue.execSnap = ea3[5];
                     }
+                    int[] xt = c.getIntArray("xtrig");
+                    for (int xi = 0; xi + 2 < xt.length; xi += 3) {
+                        cue.xtrig.add(new int[] {xt[xi], xt[xi + 1], xt[xi + 2]});
+                    }
+                    cue.goAfterLoop = c.getBoolean("goAfterLoop");
                     cue.note = c.getString("note");
                     int[] more = c.getIntArray("more");
                     if (more.length == 5) {

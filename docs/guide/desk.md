@@ -455,3 +455,10 @@ The keys, softkeys and playback controls follow Eos. Only two things are differe
 - You can also type on the command line with the computer keyboard; an unknown word shows `Do you mean ...?` ([Command line](commands.md#typing-with-the-computer-keyboard)).
 
 Keys marked "not in this version yet" above are not wired to anything; they do nothing.
+
+## Setup and cue list additions (Eos gap batch 3)
+
+- **Setup > Manual Timing** (Intensity Up / Down, Focus, Color, Beam; default 0): manual changes and palette recalls fade in those times.
+- **Go To Cue Time / Back Time** accept `[Cue]` (the cue's own time); **Timing Disable Time** is the time a Time Disable cue takes (default 0, a cut).
+- **Home Preset / Preheat Preset** (System): Home and a `Preheat Preset` channel take their values from a preset. **Startup Macro / Shutdown Macro** run when the desk starts or the block is removed.
+- **Cue lists:** `Phantom` (Go does not change the selected cue), Background Priority 1-10 (default 4) and OOS Sync are in About for the list.

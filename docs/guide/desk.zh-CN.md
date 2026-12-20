@@ -417,3 +417,10 @@ PSD 的底部一行显示 Grand Master(`GM 100%`),以及红色的 `BLACKOUT`。
 - 也可以用电脑键盘在命令行上打字;不认识的词会显示 `Do you mean ...?`([命令行](commands.zh-CN.md#用电脑键盘打字))。
 
 上文标有 "not in this version yet" 的按键没有接任何功能,按了没有反应。
+
+## Setup 与 cue 列表补充(Eos 缺口第 3 批)
+
+- **Setup > Manual Timing**(Intensity Up / Down、Focus、Color、Beam;默认 0):手动改动和调色板调用按这些时间渐变。
+- **Go To Cue Time / Back Time** 可设为 `[Cue]`(使用该 cue 自己的时间);**Timing Disable Time** 是 Time Disable cue 的时间(默认 0,即切换)。
+- **Home Preset / Preheat Preset**(System):Home 和 `Preheat Preset` 通道的值取自一个预设。**Startup Macro / Shutdown Macro** 在控台启动或方块移除时运行。
+- **Cue 列表:**`Phantom`(Go 不改变选中的 cue)、Background Priority 1-10(默认 4)和 OOS Sync 在列表的 About 里。

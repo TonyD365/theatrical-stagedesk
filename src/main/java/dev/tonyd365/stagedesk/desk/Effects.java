@@ -267,6 +267,127 @@ public final class Effects {
         return m != null && !m.containsKey(-1) && !m.isEmpty();
     }
 
+    /** Eos Effect Status overrides (p.655-658): per run, per channel (key 0 the whole run, else channel + 1) the Rate, Size, H Form,
+     * V Form (percent) and Axis (degrees) this cue / sub / the hand sets over the effect's own; {@link #UNSET} keeps the effect's. */
+    public static final int OV_RATE = 0, OV_SIZE = 1, OV_HFORM = 2, OV_VFORM = 3, OV_AXIS = 4, OV_N = 5, UNSET = Integer.MIN_VALUE;
+    private final java.util.IdentityHashMap<Run, java.util.Map<Integer, int[]>> ovr = new java.util.IdentityHashMap<>();
+
+    public static int[] noOverride() {
+        int[] a = new int[OV_N];
+        java.util.Arrays.fill(a, UNSET);
+        return a;
+    }
+
+    /** Sets one override of running effect n on {@code chans} (null: the whole effect); {@code value} UNSET removes it. Returns the runs it reached. */
+    public int override(int n, int[] chans, int what, int value) {
+        int hit = 0;
+        for (Run r : running) {
+            Effect e = settings(r);
+            if (r.effect() != n || e == null || r.stopAt() >= 0) {
+                continue;
+            }
+            java.util.Map<Integer, int[]> m = ovr.computeIfAbsent(r, k -> new java.util.HashMap<>());
+            if (chans == null) {
+                m.computeIfAbsent(0, k -> noOverride())[what] = value;
+                hit++;
+            } else {
+                for (int ch : chans) {
+                    if (java.util.Arrays.stream(r.chans()).anyMatch(x -> x == ch)) {
+                        m.computeIfAbsent(ch + 1, k -> noOverride())[what] = value;
+                        hit++;
+                    }
+                }
+            }
+            m.values().removeIf(a -> java.util.Arrays.stream(a).allMatch(x -> x == UNSET));
+            if (m.isEmpty()) {
+                ovr.remove(r);
+            }
+            if (what == OV_RATE) {
+                // the rate runs through the same clock as {BPM}: a factor on the effect's own tempo
+                double base = baseBpm(e);
+                java.util.Map<Integer, double[]> bm = bpmOv.computeIfAbsent(r, k -> new java.util.HashMap<>());
+                double c = clock(r.src());
+                for (int key : chans == null ? new int[] {-1} : chans) {
+                    if (value == UNSET || value == 100) {
+                        bm.remove(key);
+                    } else {
+                        double bpm = Math.max(0.01, base * value / 100.0);
+                        if (key < 0) {
+                            bm.keySet().removeIf(k -> k >= 0);
+                        }
+                        bm.put(key, new double[] {bpm, value / 100.0, scaledElapsed(r, key, c), c});
+                    }
+                }
+                if (bm.isEmpty()) {
+                    bpmOv.remove(r);
+                }
+            }
+        }
+        return hit;
+    }
+
+    /** Runs whose settings were edited by hand ({Attributes} override): Record / Update stores their own copy. */
+    public final java.util.Set<Run> attrOv = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
+    /** The run with a settings copy of its own (so an attribute override does not change the effect), keeping its overrides. */
+    public Run own(Run r) {
+        if (r.snap() != null) {
+            return r;
+        }
+        Effect se = effects.get(r.effect());
+        if (se == null) {
+            return r;
+        }
+        Run n = new Run(r.effect(), r.chans(), r.start(), r.stopAt(), r.src(), copyOf(se), r.sizes());
+        for (int i = 0; i < running.size(); i++) {
+            if (running.get(i) == r) {
+                running.set(i, n);
+            }
+        }
+        if (bpmOv.containsKey(r)) {
+            bpmOv.put(n, bpmOv.remove(r));
+        }
+        if (ovr.containsKey(r)) {
+            ovr.put(n, ovr.remove(r));
+        }
+        if (attrOv.remove(r)) {
+            attrOv.add(n);
+        }
+        return n;
+    }
+
+    /** The overrides of the running effect n: key (0 whole, else channel + 1) to its five values. */
+    public java.util.Map<Integer, int[]> overridesFull(int n) {
+        java.util.Map<Integer, int[]> out = new java.util.TreeMap<>();
+        for (Run r : running) {
+            java.util.Map<Integer, int[]> m = r.effect() == n && r.stopAt() < 0 ? ovr.get(r) : null;
+            if (m != null) {
+                m.forEach((k, v) -> out.put(k, v.clone()));
+            }
+        }
+        return out;
+    }
+
+    /** The overrides in force for a channel of a run: the whole-run ones, the channel's own over them. */
+    public int[] overrideFor(Run r, int ch) {
+        java.util.Map<Integer, int[]> m = ovr.get(r);
+        int[] o = noOverride();
+        if (m == null) {
+            return o;
+        }
+        int[] a = m.get(0), c = m.get(ch + 1);
+        for (int i = 0; i < OV_N; i++) {
+            o[i] = c != null && c[i] != UNSET ? c[i] : a != null ? a[i] : UNSET;
+        }
+        return o;
+    }
+
+    /** Whether some channels of the run have their own override (the "+" of the Effect Status and Effect Channels displays). */
+    public boolean channelOverrides(Run r) {
+        java.util.Map<Integer, int[]> m = ovr.get(r);
+        return m != null && m.keySet().stream().anyMatch(k -> k > 0);
+    }
+
     private double clock(int src) {
         Long at = frozenAt.get(src);
         return (at != null ? at : ticks) + clockShift.getOrDefault(src, 0.0);
@@ -394,6 +515,8 @@ public final class Effects {
     /** Drops runs whose exit or duration has run out (called each tick). */
     public void cleanup() {
         bpmOv.keySet().removeIf(k -> !running.contains(k));
+        ovr.keySet().removeIf(k -> !running.contains(k));
+        attrOv.removeIf(k -> !running.contains(k));
         running.removeIf(r -> {
             Effect e = settings(r);
             if (e == null) {
@@ -743,6 +866,12 @@ public final class Effects {
                 now = r.start() + scaledElapsed(r, ch, now);
             }
             int esize = e.size * sizePct.getOrDefault(r.src(), 100) / 100;
+            int[] ovv = ovr.isEmpty() ? null : overrideFor(r, ch);
+            if (ovv != null && ovv[OV_SIZE] != UNSET) {
+                esize = esize * ovv[OV_SIZE] / 100; // Effect Status Size: a percent of the effect's own size
+            }
+            double hform = ovv != null && ovv[OV_HFORM] != UNSET ? ovv[OV_HFORM] / 100.0 : 1, vform = ovv != null && ovv[OV_VFORM] != UNSET ? ovv[OV_VFORM] / 100.0 : 1;
+            double axis = ovv != null && ovv[OV_AXIS] != UNSET ? Math.toRadians(ovv[OV_AXIS]) : 0;
             // Grouping: channels in groups of n move together; Random Group shuffles the order once
             int n = nElems;
             int ord = idx;
@@ -836,10 +965,22 @@ public final class Effects {
                             h = graphAt(e.graph == null ? graphOf(e) : e.graph, ph + spread);
                             vv = graphAt(e.graph == null ? graphOf(e) : e.graph, ph + spread + 0.25);
                         }
-                        v += (float) ((what == DeskEngine.PAN ? h : vv) * esize / 2 * amp);
-                    } else if (target == what || color && what >= DeskEngine.RED && what <= DeskEngine.BLUE) {
+                        h *= hform;
+                        vv *= vform;
+                        // Axis turns the path round the centre
+                        double hr = h * Math.cos(axis) - vv * Math.sin(axis), vr = h * Math.sin(axis) + vv * Math.cos(axis);
+                        v += (float) ((what == DeskEngine.PAN ? hr : vr) * esize / 2 * amp);
+                    } else if (target == what || color && what >= DeskEngine.RED && what <= DeskEngine.BLUE
+                            || axis != 0 && (target == DeskEngine.PAN || target == DeskEngine.TILT) && (what == DeskEngine.PAN || what == DeskEngine.TILT)) {
                         double off = color ? (what - DeskEngine.RED) / 3.0 : 0;
                         double w = wave(e, ph + spread + off);
+                        // H / V Form: above 100 % the wave goes squarer (it saturates), below it flattens
+                        double form = what == DeskEngine.TILT ? vform : hform;
+                        w = Math.max(-1, Math.min(1, w * form));
+                        if (axis != 0 && (what == DeskEngine.PAN || what == DeskEngine.TILT)) {
+                            // Axis: the line the effect moves along in pan / tilt; 0 degrees is the effect's own parameter
+                            w *= (what == target) ? Math.cos(axis) : Math.sin(axis);
+                        }
                         if ((e.attrs & POSITIVE) != 0) {
                             w = (w + 1) / 2; // only above the channel's own value
                         } else if ((e.attrs & NEGATIVE) != 0) {

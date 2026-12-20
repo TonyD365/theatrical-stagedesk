@@ -134,6 +134,11 @@ Cue 编号范围是 0.001 到 9999.999(`Cue 5.05`)。`Go`、`Stop/Back` 和 mast
 | `Sub 3 Label Enter` | 给子推子命名。 |
 | `Learn Macro 5 Enter` | 开始把按键录入宏 5;再按一次 `Learn` 停止。 |
 | `Macro 5 Enter` | 播放它。 |
+| `Cue 5 Execute Macro 7 Enter`、`Execute + Snapshot 2`、`Execute - Macro 7`、`Execute Enter` | Cue 触发:一个 cue 可以触发多个宏、其他列表的 cue 和快照。`+` 添加,`-` 移除,只写目标移除该类,`Execute Enter` 移除全部(先确认)。`Execute Go After Loop` 让循环结束后的下一个 cue 进入待命;`Cue 1 / Execute OOS Sync` 让列表 1 在乱序播放时从该编号起启动最早的 cue。Ext Links 列显示它们。 |
+| `Sub 3 Execute Macro 7 Enter` | 子推子触发:同上,在子推子从 0 推起时触发(没有 OOS Sync 和 Go After Loop)。`Page Subs` 再按一个 bump 键(或 1 / 2)选择推子页。 |
+| `Effect 3 Size 150 Enter`、`Rate`、`H Form`、`V Form`、`Axis -45`、`Attributes 2`、`Restart Effect` | 运行中效果的 Effect Status 覆盖(0-2000 %,Axis ±180 度);`Chan 1 Effect 3 Size 50` 只覆盖一个通道(Effect Channels)。Record 或 Update 会把它们存进 cue 或子推子。选中效果时四个编码器是 Rate、Size、Shape(`Mode` 切换 H / V)和 Axis。 |
+| `Macro 5 Mode Background`、`Color Red`、`Toggle Blink`、`Target Other Device` | 宏属性:Default / Background / Foreground,红 / 绿 / 白 / 暗,闪烁开关(BD),运行它的设备。编辑器里 `Wait for Entr` 停到按 Enter,`Wait for Input` 停到再按一次 Macro。 |
+| `Update`、`Update Color Palette`、`Reset Update` | Update 对话框列出会被更新的目标;Update 后输入的类别被排除,`Reset Update` 恢复。 |
 
 ## Patch
 

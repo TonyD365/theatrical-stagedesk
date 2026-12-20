@@ -616,6 +616,10 @@ public class DeskBlock extends BaseEntityBlock {
                 }
             }
             case "bump" -> {
+                if (e.g3.pageSubsBump(h.index())) {
+                    be.changed(); // {Page Subs}: the bump button picks the fader page
+                    return;
+                }
                 int ch = e.faderChannel(h.index());
                 int sl = e.faderSlot(h.index());
                 if (ch < 0 && sl >= 0 && e.fpb[sl] != null) {
@@ -921,6 +925,9 @@ public class DeskBlock extends BaseEntityBlock {
                         case 7 -> e.cycleListCfg(l, DeskEngine.LC_MASTER);
                         case 8 -> e.toggleListProp(l, DeskEngine.L_ASSERT);
                         case 9 -> e.toggleListProp(l, DeskEngine.L_HTP);
+                        case 10 -> e.g3.togglePhantom(l);
+                        case 11 -> e.g3.cycleBgPriority(l);
+                        case 12 -> e.toggleListProp(l, Gap3.L_OOS);
                         default -> { }
                     }
                 }

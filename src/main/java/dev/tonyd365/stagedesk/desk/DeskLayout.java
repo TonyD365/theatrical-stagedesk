@@ -567,7 +567,7 @@ public final class DeskLayout {
         {"CATINT", "CATFOCUS", "CATCOLOR", "CATBEAM", "QONLY", "CATSHUTTER"},
         {"FOCUSPT", "TRACKK", "HEIGHTK", "FIXEDK", "MSHEET"},
         {"LPAREN", "RPAREN", "ICONK", "PREVIEW"},
-        {"REPLACE", "MANOVR", "EMERGMARK"}};
+        {"REPLACE", "MANOVR", "EMERGMARK", "PAGESUBS"}};
     /** The Magic Sheet editor (edit mode): sheets, object looks and quick placing. */
     public static final String[][] MS_PAGES = {{"MSHEET", "MSSIZE", "MSSHAPE", "MSFONT", "MSCOLOR", "QLAYOUT"},
         {"QTARGET", "MSBTN", "MSSOFT", "MSCMD", "MSFADER", "PIXMAPK"}, {"LABEL", "SNAPSHOT", "GROUP", "MACRO", "CP", "PRESET"}};
@@ -599,6 +599,10 @@ public final class DeskLayout {
         }
         if (e.filterMode) {
             return FILTER_PAGES;
+        }
+        String[][] g3p = e.g3.softPages(); // macro properties, Effect Status, the trigger targets
+        if (g3p != null) {
+            return g3p;
         }
         if (tk.size() >= 2 && tk.get(tk.size() - 1).equals("MARK") && !tk.get(0).equals("CUE") && !tk.contains("REC") && !tk.contains("QUERY")) {
             return MARK_PAGES;
@@ -679,7 +683,7 @@ public final class DeskLayout {
     /** After [chans] [Mark]: where to mark. */
     public static final String[][] MARK_PAGES = {{"EARLIEST", "EARLIESTM", "EMERGMARK", "CATFOCUS", "CATCOLOR", "CATBEAM"}};
     /** While Update is on the line: Make Absolute (the default), Ref Only, All, Last Ref. */
-    public static final String[][] UPDATE_PAGES = {{"MAKEABS", "REFONLY", "UPDALL", "LASTREF", "QONLY", "TRACE"}, {"BREAKNEST", "MAKEABS", "LASTREF"}};
+    public static final String[][] UPDATE_PAGES = {{"MAKEABS", "REFONLY", "UPDALL", "LASTREF", "QONLY", "TRACE"}, {"BREAKNEST", "MAKEABS", "LASTREF", "RESETUPD"}};
     /** [Copy To] variants: the channel ones, the cue ones (a cue as source and destination), the sub ones. */
     public static final String[][] COPY_PAGES = {{"COPYDMX", "COPYABS", "COPYLIVE"}};
     public static final String[][] COPY_CUE_PAGES = {{"NOTESONLY", "SCENEONLY", "LABELSONLY"}};
@@ -719,7 +723,7 @@ public final class DeskLayout {
     /** Palette softkeys (Eos palette list): the palette's options. */
     /** Macro Editor softkeys. */
     public static final String[] MACRO_SOFT = {"MEDONE", "MEDEL", "LAST", "NEXT", "ENTER", "CLR"};
-    public static final String[][] MACRO_PAGES = {MACRO_SOFT, {"LOOPB", "LOOPE", "WAITK", "MEDEL", "MEDONE", "CLR"}};
+    public static final String[][] MACRO_PAGES = {MACRO_SOFT, {"LOOPB", "LOOPE", "WAITK", "MEDEL", "MEDONE", "CLR"}, {"WAITENT", "WAITINP"}};
     public static final String[] PALETTE_SOFT = {"ABSOLUTE", "LOCKED", "BYTYPE", "LABEL", "UPDATE", "QUERY"};
     /** Effect editor softkeys: the chart of a Step / Absolute effect, the pattern graph tools of a Relative one. */
     public static final String[][] CURVE_PAGES = {{"DRAW", "FORM", "CURPOINTS", "CURSTEP", "CURINTERP", "MEDONE"}};

@@ -1866,10 +1866,11 @@ final class DisplayRenderer {
             double s0 = CIA_S0, s1 = CIA_S1, x = b.x0, ew = b.x1 - b.x0;
             frame(x + 0.1, x + ew - 0.1, s0 + 0.1, s1 - 0.05, 0x4A4B50, 0x101114);
             boolean xyz = e.xyzActive();
-            if (xyz && i < 3 || !xyz && i < ps.length) {
-                int q = xyz ? -1 : ps[i];
-                String name = xyz ? "XYZ".substring(i, i + 1) : q == DeskEngine.INT ? "Intensity" : DeskEngine.PARAMS[q];
-                String v = ch < 0 ? "" : xyz ? dev.tonyd365.stagedesk.desk.Tracking.fmt(e.xyzOf(ch)[i]) : Math.round(q == DeskEngine.INT ? e.output(ch) : e.paramLive(ch, q)) + "%";
+            boolean fxe = e.g3.fxEncOn() && i < 4; // an effect is selected: Rate, Size, Shape, Axis
+            if (fxe || xyz && i < 3 || !xyz && i < ps.length) {
+                int q = xyz || fxe ? -1 : ps[i];
+                String name = fxe ? e.g3.fxEncName(i) : xyz ? "XYZ".substring(i, i + 1) : q == DeskEngine.INT ? "Intensity" : DeskEngine.PARAMS[q];
+                String v = fxe ? e.g3.fxEncValue(i) + (i == 3 ? "\u00b0" : "%") : ch < 0 ? "" : xyz ? dev.tonyd365.stagedesk.desk.Tracking.fmt(e.xyzOf(ch)[i]) : Math.round(q == DeskEngine.INT ? e.output(ch) : e.paramLive(ch, q)) + "%";
                 text(name, x + 0.2, s1 - 0.5, 0.4, ORANGE);
                 textR(v, x + ew - 0.2, s1 - 0.5, 0.4, TXT);
                 double up0 = s0 + 0.9, up1 = s0 + 1.65, bw = ew / 4;
@@ -2696,7 +2697,7 @@ final class DisplayRenderer {
                     addr += "  + P" + pe.getKey() + " " + (pe.getValue()[1] > 0 ? DeskEngine.addrStr(pe.getValue()[1]) : "-");
                 }
             }
-            String attr = e.attrTags(ch) + (e.preheat[ch] > 0 ? " Preheat " + e.preheat[ch] + "%" : ""), txt = patchText(e, ch);
+            String attr = e.attrTags(ch) + (e.preheat[ch] > 100 ? " Preheat Preset" : e.preheat[ch] > 0 ? " Preheat " + e.preheat[ch] + "%" : ""), txt = patchText(e, ch);
             // Output: the value of every address of the fixture. The cell runs over the empty Attributes and Text cells after it; what
             // still does not fit is left out whole value by whole value and counted ("+3"), never shrunk
             double room = (!attr.isEmpty() ? 37 : !txt.isEmpty() ? 41.5 : 45.5) - 28.5 - 0.4;
@@ -2809,9 +2810,7 @@ final class DisplayRenderer {
             c.follow >= 0 ? "F" + time(c.follow) : c.hang != -1 ? "H" + time(c.hang) : "", link,
             c.loop < 0 ? "" : c.loop == 0 ? "Inf" : Integer.toString(c.loop), c.curve < 0 ? "" : Integer.toString(c.curve >= 1000 ? c.curve - 1000 : 901 + c.curve),
             c.rate == 100 ? "" : c.rate + "%", c.label, c.scene, c.fxText(),
-            (c.execMacro >= 0 ? "M" + c.execMacro + " " : "")
-            + (c.execCue >= 0 ? "Q" + (c.execList == vl ? "" : c.execList + "/") + DeskEngine.cueName(c.execCue) + " " : "")
-            + (c.execSnap >= 0 ? "Snap " + c.execSnap + " " : "")
+            e.g3.linkText(c, vl)
             + c.fxh.bpm.keySet().stream().map(bk -> bk / 100000L).distinct().map(n -> "E" + n + "* ").collect(java.util.stream.Collectors.joining())
             + (rt == null ? "" : String.format("%02d:00", (rt / 1000 + 6) % 24)), alertCell(e, k), c.note};
     }
@@ -3317,7 +3316,7 @@ final class DisplayRenderer {
             for (String k : l) {
                 sb.append(sb.isEmpty() ? "" : " ").append(DeskEngine.label(k));
             }
-            r.add(new String[] {Integer.toString(n) + (e.learning == n ? " (learning)" : ""), e.labels.getOrDefault("MACRO " + n, ""), sb.toString()});
+            r.add(new String[] {Integer.toString(n) + (e.learning == n ? " (learning)" : ""), e.labels.getOrDefault("MACRO " + n, "") + e.g3.macroTag(n), sb.toString()});
         });
         return r;
     }
@@ -3562,8 +3561,8 @@ final class DisplayRenderer {
             String src = run.src() == 0 ? "Man" : run.src() > 0 ? "Cue " + run.src() : "Sub " + (-run.src());
             r.add(new String[] {Integer.toString(run.effect()), f == null ? "?" : dev.tonyd365.stagedesk.desk.Effects.TYPES[f.type], src,
                 Integer.toString(run.chans().length), f == null ? "" : time(f.cycle) + "s " + bpmText(e, run, f),
-                f == null ? "" : f.size + "%", f == null || !dev.tonyd365.stagedesk.desk.Effects.relative(f.type) ? ""
-                : dev.tonyd365.stagedesk.desk.Effects.PATTERNS[f.pattern], (e.fx.ticks < run.start() ? "delay " + (run.start() - e.fx.ticks + 19) / 20 + "s" : (e.fx.ticks - run.start()) / 20 + "s")});
+                f == null ? "" : e.g3.fxCell(run, f, 0), f == null || !dev.tonyd365.stagedesk.desk.Effects.relative(f.type) ? ""
+                : dev.tonyd365.stagedesk.desk.Effects.PATTERNS[f.pattern] + e.g3.fxCell(run, f, 1), (e.fx.ticks < run.start() ? "delay " + (run.start() - e.fx.ticks + 19) / 20 + "s" : (e.fx.ticks - run.start()) / 20 + "s")});
         }
         return r;
     }

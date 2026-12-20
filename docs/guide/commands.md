@@ -135,6 +135,11 @@ Cue numbers go from 0.001 to 9999.999 (`Cue 5.05`). `Go`, `Stop/Back` and the ma
 | `Sub 3 Label Enter` | Name a submaster. |
 | `Learn Macro 5 Enter` | Start recording keys into macro 5; press `Learn` again to stop. |
 | `Macro 5 Enter` | Play it. |
+| `Cue 5 Execute Macro 7 Enter`, `Execute + Snapshot 2`, `Execute - Macro 7`, `Execute Enter` | Cue Triggers: a cue can fire several macros, cues of other lists and snapshots. `+` adds, `-` removes, a target alone removes that kind, `Execute Enter` removes all (it asks first). `Execute Go After Loop` (no extra target) makes the cue after a loop go pending; `Cue 1 / Execute OOS Sync` makes list 1 start the earliest cue from the number played out of sequence. The Ext Links column shows them. |
+| `Sub 3 Execute Macro 7 Enter` | Submaster Triggers: the same, fired when the sub comes up from 0 (no OOS Sync or Go After Loop). `Page Subs` then a bump button (or 1 / 2) picks the fader page. |
+| `Effect 3 Size 150 Enter`, `Rate`, `H Form`, `V Form`, `Axis -45`, `Attributes 2`, `Restart Effect` | Effect Status overrides of a running effect (0-2000 %, Axis +-180 degrees); `Chan 1 Effect 3 Size 50` overrides one channel (Effect Channels). Record or Update stores them in the cue or sub. The four encoders are Rate, Size, Shape (`Mode` flips H / V) and Axis while an effect is selected. |
+| `Macro 5 Mode Background`, `Color Red`, `Toggle Blink`, `Target Other Device` | Macro properties: Default / Background / Foreground, Red / Green / White / Dark, blink on or off (BD), the console that runs it. In the editor `Wait for Entr` stops until Enter, `Wait for Input` until Macro is pressed again. |
+| `Update`, `Update Color Palette`, `Reset Update` | The Update dialog names what will change; a kind typed after Update is left out, `Reset Update` puts them back. |
 
 ## Patch
 

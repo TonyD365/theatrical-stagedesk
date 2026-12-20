@@ -101,7 +101,7 @@ public final class Playback {
         fades.partial = 1;
         e.syncFx(list, cues, key, inSeq);
         if (!e.goMinusLinks) {
-            e.queueMacro(c.execMacro);
+            e.g3.inSeq = inSeq;
             e.fireExecutes(c, list);
         }
         current = key;
@@ -159,7 +159,8 @@ public final class Playback {
             return "Go " + list + "/" + DeskEngine.cueName(k) + ": Man";
         }
         if (cut || c.timeDis) {
-            fadeTo(e, k, stamp, 0, 0, 0); // a cut (Shift & Go) or a cue with Time Disable
+            int tdt = cut ? 0 : e.g3.tdTime; // Timing Disable time (Setup, 0 by default)
+            fadeTo(e, k, stamp, tdt, tdt, 0); // a cut (Shift & Go) or a cue with Time Disable
         } else {
             int up = e.tempTime >= 0 && e.tempKey == k ? e.tempTime : c.up, dn = e.tempTime >= 0 && e.tempKey == k ? e.tempTime : c.down;
             fadeTo(e, k, stamp, up, dn, e.tempTime >= 0 && e.tempKey == k ? 0 : c.delay);

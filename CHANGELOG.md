@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+Eos gap batch 3 (builds on batch 2): Cue and Submaster Triggers, Effect Status overrides, Setup timing items, macro properties, Update dialog, Phantom lists.
+
+### New
+- **Cue Triggers:** several per cue (macros, cues of other lists, snapshots) with `Execute`, `+` and `-`; `Go After Loop`; `OOS Sync` on an executed list; shown in Ext Links and About. Submasters take the same triggers; `Page Subs` pages the faders.
+- **Effect Status:** Rate, Size, H Form, V Form (0-2000 %), Axis (+-180), Attributes and Restart Effect on running effects, with the four encoders; per-channel overrides (Effect Channels); stored by Record and Update.
+- **Setup:** Manual Timing (Intensity Up / Down, Focus, Color, Beam), `[Cue]` for Go To Cue Time and Back Time, Timing Disable Time, Home Preset, Preheat Preset, Startup and Shutdown Macro.
+- **Macros:** Mode (Default / Background / Foreground), Color, Toggle Blink, Target Device, Wait for Entr, Wait for Input; several macros can fire from one cue.
+- **Update dialog** with `Reset Update` and per-kind exclusion; cue list `Phantom` and Background Priority.
+
+### Not done
+- String / Relay / MIDI Raw / OSC triggers and Hold Last Look (no hardware), cue list Exclude flags and Channel / Parameter Filters, and the real Blind Spreadsheet.
+
 Eos gap batch 2 (builds on batch 1): Record Filters, Replace With, Mark variants, playback keys, Staging Mode and more Query conditions.
 
 ### New
