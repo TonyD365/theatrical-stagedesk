@@ -61,7 +61,7 @@ public class DeskBlockEntity extends BlockEntity {
     /** The archive as the File browser shows it: show name to its version stamps, newest first. */
     public final java.util.TreeMap<String, java.util.List<String>> archive = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
     /** Browser state: Open / Merge expanded, the show whose versions are expanded, the selected row. */
-    public boolean fileOpen = true, fileMerge, fileClear, fileSetup, fileTargets;
+    public boolean fileOpen = true, fileMerge, fileClear, fileSetup, fileTargets, fileXfer;
     public String fileExpand = "";
     public int fileSel = -1;
     /** A dialog over the browser: "" none, "new", "unsaved", "parts"; what it is for ("new", "open", "merge"); its show. */
@@ -107,11 +107,20 @@ public class DeskBlockEntity extends BlockEntity {
             tree(r, "mshow", "mver");
         }
         r.add(new FileRow("new", "New", 1, false, false, false, "", 0));
+        // Eos Browser > File > Export / Import: CSV patch, CSV cues and USITT ASCII cues (files in config/stagedesk/exports)
+        r.add(new FileRow("hdr", "Export / Import", 1, false, true, fileXfer, "", 0));
+        if (fileXfer) {
+            r.add(new FileRow("xp_patch", "Export Patch (CSV)", 2, false, false, false, "", 0));
+            r.add(new FileRow("xc_csv", "Export Cues (CSV)", 2, false, false, false, "", 0));
+            r.add(new FileRow("xc_asc", "Export Cues (USITT ASCII)", 2, false, false, false, "", 0));
+            r.add(new FileRow("ip_patch", "Import Patch (CSV)", 2, false, false, false, "", 0));
+            r.add(new FileRow("ic_asc", "Import Cues (USITT ASCII)", 2, false, false, false, "", 0));
+        }
         // Eos Browser > Setup: System, User and Device settings; a tap changes the value
         r.add(new FileRow("hdr", "Setup", 0, false, true, fileSetup, "", 0));
         if (fileSetup) {
             String sec = "";
-            for (String[] s : DeskEngine.SETUP) {
+            for (String[] s : DeskEngine.setupItems()) {
                 if (!s[1].equals(sec)) {
                     sec = s[1];
                     r.add(new FileRow("sethdr", sec, 1, false, false, false, "", 0));
@@ -302,6 +311,10 @@ public class DeskBlockEntity extends BlockEntity {
             }
             case "ver", "mver" -> startFlow(fr.kind().equals("ver") ? "open" : "merge", fr.show(), fr.version());
             case "new" -> startFlow("new", "", 0);
+            case "xp_patch", "xc_csv", "xc_asc", "ip_patch", "ic_asc" -> {
+                engine.g4.xfer(fr.kind(), showName);
+                engine.editCount++;
+            }
             case "hdr" -> {
                 if (fr.text().equals("Record Target Lists")) {
                     fileTargets = !fileTargets;
@@ -309,6 +322,8 @@ public class DeskBlockEntity extends BlockEntity {
                     fileClear = !fileClear;
                 } else if (fr.text().equals("Setup")) {
                     fileSetup = !fileSetup;
+                } else if (fr.text().equals("Export / Import")) {
+                    fileXfer = !fileXfer;
                 }
             }
             case "tlist" -> {
@@ -585,6 +600,7 @@ public class DeskBlockEntity extends BlockEntity {
         }
         var cs = dev.tonyd365.stagedesk.compat.Dmx.consumers(sl, networkId, engine.universe);
         java.util.List<Integer> r = new java.util.ArrayList<>();
+        boolean worldMoved = false;
         consumers = cs == null ? 0 : cs.size();
         if (cs != null) {
             for (var c : java.util.List.copyOf(cs)) {
@@ -606,12 +622,14 @@ public class DeskBlockEntity extends BlockEntity {
                             yaw = st.getValue(BlockStateProperties.HORIZONTAL_FACING).toYRot();
                         }
                         engine.tracking.fixture[ch] = new double[] {b.getBlockPos().getX() + 0.5, b.getBlockPos().getY() + 0.5, b.getBlockPos().getZ() + 0.5, yaw};
+                        worldMoved |= engine.g5b.setWorld(ch, b.getBlockPos().getX() - worldPosition.getX(), b.getBlockPos().getY() - worldPosition.getY(),
+                                b.getBlockPos().getZ() - worldPosition.getZ(), yaw);
                     }
                 }
             }
         }
         int[] n = r.stream().mapToInt(Integer::intValue).toArray();
-        if (!java.util.Arrays.equals(n, rig)) {
+        if (!java.util.Arrays.equals(n, rig) || worldMoved) {
             rig = n;
             changed();
         }
@@ -642,6 +660,15 @@ public class DeskBlockEntity extends BlockEntity {
                     c.consume(frame);
                 }
             }
+        }
+    }
+
+    /** Power off (the desk is broken or its chunk unloads): the Setup > System > Shutdown Macro runs. */
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        if (level != null && !level.isClientSide) {
+            engine.g3.shutdown();
         }
     }
 

@@ -2,7 +2,103 @@
 
 ## Unreleased
 
+Eos gap batch 5b (builds on batch 5a): multicell fixtures, frames, Magic Sheet layout tools and the Augment3d display.
+
+### New
+- **Multicell fixtures:** `5 Cells 4`, cells `5.1`, `5.1 Thru 5.4`, `5.` (every cell), `5.0` (master); cell intensity as a percent of the master, cell colors, one address block per cell, saved with the show.
+- **Frames:** each monitor splits into up to 16 frames with their own tabs; Lock Frame and Open New Tabs In This Frame belong to a frame; saved with the show.
+- **Magic Sheet editor:** `Line`, `Box` (behind the other objects), `Array`, `Align`.
+- **Augment3d (Tab 38):** a 3D view of the rig on the desk screen with orbit and zoom, tap a fixture to select its channel, tap or drag the floor to aim selected moving lights, staged aim previewed in orange; Patch **Augment3d** sub-tab with `Position` and `Orientation` per channel.
+
+### Finished later in batch 5b
+- **Multicell:** cell values are recorded into cues (and track), palettes, presets and groups; `Group Cells`, `Minus Cells`, `Convert to Cell`, `Edit Multicell` (DMX offset, own level) and Flexichannel **Cells Off / Masters Off**; Live shows a tile per cell.
+- **Frames:** up to 16 frames, 9 and 16 frame layouts, **Split Frame**, **Merge Frame** and **Edge In / Out** resize rows in the tab tools menu; each frame lays its tab out at the frame's real size (rows and columns reflow, text stays normal size); own layouts are saved.
+- **Magic Sheet:** `Obj Position x / y` (free positions for objects and channels), `Obj Group` (objects move together) and `Background n` (a .png from config/stagedesk/magicsheets behind the objects, drawn as a real texture at full resolution and true colours, saved by name).
+- **Augment3d:** aiming and the drawing use the fixture's yaw, pitch and roll.
+- **Magic Sheet background:** the picture is a real texture (full resolution, true colours) under the objects.
+- **Frames:** every frame lays its tab out at its own size, like Eos, instead of a scaled copy.
+- **Groups:** a tap on a group (Group List, Direct Selects) brings back its recorded cells like `Group n Enter`.
+
+### Still not in Eos terms
+- Augment3d: no scenic models, MVR / GDTF, tethering or view modes (the Minecraft world is the scene).
+- Magic Sheet: no per-object pixel sizes; the web mirror still shows the background in coarse blocks.
+
+---
+
+Eos gap batch 5a (builds on batch 4): fans of references, times and delays; Patch Copy / Move with the show; Swap; universes; Stop All; Master Only and Global Effects faders; Rate override; Random Modifier; show control Level By Address and sunrise / sunset; CIA, About, encoder and Setup switches.
+
+### New
+- **Fan references and timing:** `Thru` over palettes (referenced when more than two, absolute between two), times, delays (`Cue` parts too), with the fan styles.
+- **Patch:** `At u /` and `Address u /` select, move and unpatch a universe; `Copy To` with `Plus Show`, `Only Show`, `Only Text`; `Move To` and `Swap` through the whole show.
+- **Text fields:** rename `Text 1`..`10` and delete a keyword from every channel.
+- **Stop All** (`Stop Effect` twice, recorded in cues, shown `STOP`), `Stop Effect` on channels and on a fader.
+- **Faders:** Master Only and Global Effects types, `Fader n At level`, `Fader n Type k`, `Copy To ... Attrs Only`, `Update` + sub bump, `Learn` + Load, `Rate` + Load, `Record` + Load for the next cue.
+- **Rate override** with `Rate n`, **Random Modifier** for effects, channel **discrete delays**.
+- **Show control events:** Level By Address and Before / After Sunrise / Sunset.
+- **Switches and Setup:** favorite Displays display, Lock / Collapse CIA, Collapse Params, Lock and Flexi Encoders, hide About tabs, Next / Last Unpatched, Magic Sheet Limited Expand, 24 Hour Clock, In-Cell Editing, Record Target Color Brightness, Create Virtual HSB, Display Colors In D65. About is linked by default.
+
+### Not done in batch 5a
+- Icon library, scroller fan curves (this app has no scrollers); Collapse CIA, Flexi Encoders, Collapse Params, Record Target Color Brightness, Create Virtual HSB and D65 keep their state, keys and Setup items but do not change the drawing yet (screen redesign is on feat/eos-look).
+
+---
+
+Eos gap batch 4 (builds on batch 3): Staging in Blind, Data and tile hiding, Tab Configuration, Eos keyboard shortcuts, CSV / ASCII import and export, Blind Spreadsheet, cue list filters and Exclude flags, Create Mark Cue and priority marks.
+
+### New
+- **Staging Mode** in Blind too, staged parameters in orange, `Stage` key LED (lit / blinking).
+- **Data** key and parameter tiles hide parameters and categories; kept with the show.
+- **Tab Configuration** menus for Playback Status, Cue List, Spreadsheet, Direct Selects, Faders, Color and In Use.
+- **Computer keyboard shortcuts** (F-keys, Ctrl / Alt letters, F8 hotkeys) in the web mirror and in game.
+- **Import / Export** in the File browser: CSV patch, CSV cues, USITT ASCII cues (export and import).
+- **Blind Spreadsheet**: targets down, channels and parameters across, immediate edits, `Shift+Format` for intensity only.
+- **Cue list / sub Chan Filter and Param Filter**, cue list **Exclude From Record / Grandmaster / Inhibitive Sub / Solo**.
+- **Compound channels:** a part's own fixture type adds its parameters to the channel (dimmer + RGB part works as one channel); `Part 1 Thru 5` selects parts.
+- **Create Mark Cue?** prompt and **High / Low Priority** mark cues (`mh`, `ml`).
+
+### Not done in batch 4
+- Frames layout with Lock Frame, Magic Sheet layout tools, Multicell fixtures (large; left for a later batch).
+
+---
+
+Eos gap batch 3 (builds on batch 2): Cue and Submaster Triggers, Effect Status overrides, Setup timing items, macro properties, Update dialog, Phantom lists.
+
+### New
+- **Cue Triggers:** several per cue (macros, cues of other lists, snapshots) with `Execute`, `+` and `-`; `Go After Loop`; `OOS Sync` on an executed list; shown in Ext Links and About. Submasters take the same triggers; `Page Subs` pages the faders.
+- **Effect Status:** Rate, Size, H Form, V Form (0-2000 %), Axis (+-180), Attributes and Restart Effect on running effects, with the four encoders; per-channel overrides (Effect Channels); stored by Record and Update.
+- **Setup:** Manual Timing (Intensity Up / Down, Focus, Color, Beam), `[Cue]` for Go To Cue Time and Back Time, Timing Disable Time, Home Preset, Preheat Preset, Startup and Shutdown Macro.
+- **Macros:** Mode (Default / Background / Foreground), Color, Toggle Blink, Target Device, Wait for Entr, Wait for Input; several macros can fire from one cue.
+- **Update dialog** with `Reset Update` and per-kind exclusion; cue list `Phantom` and Background Priority.
+
+### Not done
+- String / Relay / MIDI Raw / OSC triggers and Hold Last Look (no hardware), cue list Exclude flags and Channel / Parameter Filters, and the real Blind Spreadsheet.
+
+Eos gap batch 2 (builds on batch 1): Record Filters, Replace With, Mark variants, playback keys, Staging Mode and more Query conditions.
+
+### New
+- **Record Filters:** `Filter` then a category or parameter button (`Clear Filters` takes them all off); Record, Record Only and Update store only the filtered parameters in cues, presets and palettes. Saved with the show. Chan / Param filters on faders are not done.
+- **{Replace With}:** palettes and presets (`Beam Palette 1 Thru 5 Iris 50 Replace With 25`), cues (`Cue 1 Thru 9 Chan 1 Thru 7 At CP 5 Replace With CP 3`), effects (`Effect 1 Replace With Effect 2`) and groups (`Group 1 Chan 5 Replace With Chan 9`).
+- **Mark variants:** `Mark Earliest`, `Earliest M`, `Emergency Mark` (and Setup > Record Defaults > Emergency Mark), `Mark Cue n`, per-parameter marks (`1 Thru 10 Focus Mark`) and `{AutoMark Off}` per cue; reference marks run at the named cue. Not done: the "Create Mark Cue?" prompt, priority marks and AutoMark Off on cue parts.
+- **Playback keys:** `Off`, `Release`, `Man Override` and `Escape` / `Shift` with a fader's Load; `Spread` (effect Grouping) and `System` (opens the Browser) no longer say "not in this version yet".
+- **Staging Mode:** `Stage` keeps changes in an orange buffer that is not output; `Copy To Enter` commits them to Live, leaving keeps the buffer, `Shift Stage` clears it. Live only.
+- **Query conditions:** Moves Only, Track, Up / Down / Live / Dark Moves, Autoblock, Time, Delay, Marking, Broken Mark, Gel, Keywords, `Text n` and `Type n`.
+
 ### Changes
+- `Release` in Live waits for a fader's Load (it answered "Release is a Blind function" before; Blind {Release} is unchanged).
+
+Eos gap batch 1: more of the Eos manual's shortcuts, Go To Cue modifiers, Cue Alerts, Fan styles and Copy To variants.
+
+### New
+- **Shift and double presses (as Eos):** `Shift Out` puts the selection out at once (`Flash Off`, like `Shift Full` flashes it to full); `Shift +` and `Shift -` are +% and -% (the Setup step). `@ @`, `Full Full`, `Sneak Sneak` and `Thru Thru` were checked against the manual and are covered by tests.
+- **Record Defaults in Setup:** Auto Playback (off: a stored cue or sub does not play and manual levels stay), Record Effects In Presets (off by default as Eos; shows saved before keep it on), Break Nested and Update Last Ref (the update modifiers, switched off they are not applied) and Intensity Cue Only (an intensity update stays in the cue and does not track into the next one). Saved in the show; old shows load with the Eos defaults.
+- **Go To Cue modifiers:** `Complete` (the cue and its follow / hang cues as one fade; `Go To Cue Go To Cue` posts it), `Minus Links`, `Manual` (the master faders run the cue), `Scenes` (list the scenes, `Scenes 2` goes to the cue that starts scene 2), `Single Param` and `Multi Param`. Timecode is not offered.
+- **Preview in Live / Blind Summary:** the `{Preview}` softkey shows another cue's intensities under the live values (Previous, Pending, Next / Last, `Cue n`).
+- **Cue Alerts:** `Learn` `{Learn Alert Time}` learns the time between manual Go presses; `Cue n Alert Time t` (also `+` / `-`) sets it; the PSD has an Alert column (counts up red while learning, counts down after a manual Go, gold under 5 s, green at 0). Saved with the cue.
+- **Fan styles:** Center, Repeat n, Cluster n, Random Channels and Forward next to Reverse and Mirror Out; the style stays for later fans that use `Fan`. `At 10 Thru 30 Fan Mirror` (the Eos order, `Fan` after the values) works now; it gave an error before. Fan Curve is a Patch attribute of scroller fans and is not offered (no scroller fan parameter).
+- **Group from a Cue, Sub, palette or Effect:** `Group Effect 4 Enter` selects the channels running the effect; `Group IP 2 Enter` no longer inserts an `At`.
+- **Copy To variants:** `DMX`, `From Absolute`, `Live` for channels; `Notes Only` and `Scene Only` (and `Labels Only`) for cues, also with Move To. Their softkeys appear after Copy To.
+
+### Changes
+- A new desk records effects into presets only when Setup > Record Effects In Presets is on (Eos default). Shows saved before keep recording them.
 - **Bigger monitors on the SD-1 and SD-X:** the glass is taller (26 to 35 units) and wider (46 to 58 units, about 26%). Text keeps its size; the extra width opens up the column spacing and margins on every display instead of squeezing in more columns, and rows are taller. The whole control surface is scaled up to match: the deck is as wide as the two monitors (keys, faders, encoders, wheels and labels grow in proportion, they are not spread out), so the SD-1 is now 8 blocks wide and 4 deep and the SD-X 10 wide and 4 deep, with no overhanging or half-empty blocks. Desks placed with an earlier version need to be broken and placed again.
 - **Eos look, step 1 (Home / Live screen):** the desk screens use the Inter typeface instead of the Minecraft font (characters it lacks, such as Chinese, still come from the Minecraft font). The Home screen is redrawn to Eos sizes: one continuous 29-column channel grid (Group Channels By 5 is now off by default), Eos text sizes in Inter Medium, the Eos top bar (page buttons, wand, fixture, camera and keypad icons, clock), the List / Proportional cue table with two-line headers, the tab bar and the command line ("User 1" at the right).
 
@@ -10,10 +106,13 @@
 
 - **Eos look, step 3 (Home):** Eos-size channel cells (rounded edge, number band, line, black level band, foot; 32 a row), boxed rounded tabs with the gear in its own box, a thin Eos top bar, and monitor 1's Eos bottom rows: the triangle row, the command line with search icon, User / Offline boxes and status circle, and the softkey row (encoder categories, CL graphic, Preview Address ... More SK).
 
+- **Tabs fill the taller monitors:** the Color Picker (CIE chart with its side strip and controls, and the colour palette grid), the Effect editor graph, Direct Selects buttons, Fader Configuration page rows and the Output Viewer rows stretch to the whole tab; text keeps its size.
+
 - **Scrolling:** the Patch type picker and every ML Controls area now scroll with the mouse wheel in game (they did only on the web page), and lists scroll by dragging: hold the button and move the crosshair in game, or drag on the web mirror. The Patch display drops the orange "Patch" title Eos does not have.
 
 ### Credits
 - Inter typeface, Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter), SIL Open Font License 1.1 (assets/stagedesk/font/inter-ofl.txt).
+
 
 ## 2.2.1 (2026-12-18)
 

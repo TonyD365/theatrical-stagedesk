@@ -23,7 +23,7 @@ public class TypeScreen extends Screen {
             onClose();
             return true;
         }
-        return CommandTyping.keyPressed(key) || super.keyPressed(key, scan, mods);
+        return CommandTyping.keyPressed(key, mods) || super.keyPressed(key, scan, mods);
     }
 
     @Override

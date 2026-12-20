@@ -613,6 +613,7 @@ final class EngineTests5 {
     /** F13: effects are copied into cues, subs and presets; delays and parts. */
     private static void effectCopies() {
         DeskEngine e = new DeskEngine();
+        e.recFxInPresets = true; // Setup > Record Defaults > Record Effects In Presets (off by default, as Eos)
         fk(e, "1 THRU 3 AT 5 0 ENTER");
         e.fx.start(1, new int[] {0, 1, 2});
         fk(e, "EFFECT 1 DELAY 1 ENTER");
@@ -671,6 +672,7 @@ final class EngineTests5 {
 
         // presets: effects follow Copy / Move and Delete
         e = new DeskEngine();
+        e.recFxInPresets = true;
         fk(e, "1 THRU 2 AT 5 0 ENTER");
         e.fx.start(1, new int[] {0, 1});
         fk(e, "REC PRESET 1 ENTER");

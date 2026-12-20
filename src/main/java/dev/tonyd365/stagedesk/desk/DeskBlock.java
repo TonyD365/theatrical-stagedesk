@@ -556,6 +556,10 @@ public class DeskBlock extends BaseEntityBlock {
             case "wheel" -> e.wheel((int) h.value());
             case "select" -> {
                 int sl = e.faderSlot(h.index());
+                if (sl >= 0 && e.g5.faderLoad(sl)) {
+                    be.changed(); // [Learn] & [Load], [Rate] & [Load], [Record] & [Load], [Stop Effect] & [Load]
+                    return;
+                }
                 if (sl >= 0 && e.tokens.equals(java.util.List.of("LOAD"))) {
                     // T9: [Load] and an unmapped fader's button start a temporary list of presets and palettes
                     e.tokens.clear();
@@ -576,6 +580,11 @@ public class DeskBlock extends BaseEntityBlock {
                     } catch (IllegalArgumentException ex) {
                         e.message = "Error: " + ex.getMessage();
                     }
+                    be.changed();
+                    return;
+                }
+                // [Off] / [Release] / {Man Override} then Load, [Shift] & Load, [Escape] & Load (Eos p.645)
+                if (sl >= 0 && e.tokens.isEmpty() && e.faderLoadAction(sl)) {
                     be.changed();
                     return;
                 }
@@ -628,6 +637,14 @@ public class DeskBlock extends BaseEntityBlock {
                 }
             }
             case "bump" -> {
+                if (e.g5.faderBump(h.index())) {
+                    be.changed(); // [Update] & [Sub Bump]
+                    return;
+                }
+                if (e.g3.pageSubsBump(h.index())) {
+                    be.changed(); // {Page Subs}: the bump button picks the fader page
+                    return;
+                }
                 int ch = e.faderChannel(h.index());
                 int sl = e.faderSlot(h.index());
                 if (ch < 0 && sl >= 0 && e.fpb[sl] != null) {
@@ -639,6 +656,11 @@ public class DeskBlock extends BaseEntityBlock {
                 }
             }
             case "grid" -> {
+                if (h.index() >= 1000) {
+                    e.g5b.touchCell(h.index() % 1000, h.index() / 1000);
+                    break;
+                }
+                e.g5b.clearCells();
                 // tap selects; holding right-click across tiles drags a range
                 Long dt = player == null ? null : DRAG_T.get(player.getUUID());
                 long now = be.getLevel() == null ? 0 : be.getLevel().getGameTime();
@@ -937,12 +959,17 @@ public class DeskBlock extends BaseEntityBlock {
             case "encbtn" -> e.encButton(h.index() / 8, h.index() % 8);
             case "ciaparam" -> e.key("PARAM" + h.index());
             case "catfold" -> e.foldCategory(h.index());
+            case "parhide" -> e.g4.toggleHidden(h.index());
             case "ledit" -> {
                 e.layoutEdit = !e.layoutEdit;
                 e.msPick = -1;
                 e.message = e.layoutEdit ? "Magic Sheet edit: type an object (Group 5, CP 3, Macro 1, Cue 4) or Label and tap a cell; tap an object to move it"
                         : "Magic Sheet edit off";
             }
+            case "frame" -> e.displays.focusFrame((int) h.value(), h.index());
+            case "a3dsel" -> e.g5b.a3dSelect(h.index());
+            case "a3dfloor" -> e.g5b.aimFloor(h.index() / 10.0, h.value() / 10.0);
+            case "a3dcam" -> e.g5b.camera(h.index());
             case "msedit" -> e.msEdit(h.index());
             case "msobj" -> e.msTap(h.index());
             case "lmove" -> e.moveToCell("pix".equals(h.key()) ? e.pixCell : e.sheetCell, h.index());
@@ -957,6 +984,9 @@ public class DeskBlock extends BaseEntityBlock {
 
     /** A tap on a row of a list display puts that item on the command line. */
     private static void listRow(DeskEngine e, int m, int row, double col) {
+        if (!e.g5.inCell) {
+            return; // Setup > Device > Displays {In-Cell Editing} off: the cells of a display are not clickable
+        }
         switch (e.displays.current(m)) {
             case Displays.ABOUT -> {
                 if (e.aboutCh >= 0 && e.aboutSection == 0 && e.aboutMode.isEmpty()) {
@@ -975,6 +1005,16 @@ public class DeskBlock extends BaseEntityBlock {
                         e.fixtureAction(acts[row - 1]);
                     }
                 }
+                if (e.aboutTarget.startsWith("SUB ") && e.aboutCh < 0) {
+                    int sn = Integer.parseInt(e.aboutTarget.substring(4)) - 1;
+                    if (row == 3) {
+                        if (e.recFilter != 0 && e.selection.length == 0) {
+                            e.g4.tapParamFilter(true, sn);
+                        } else {
+                            e.g4.tapChanFilter(true, sn);
+                        }
+                    }
+                }
                 if (e.aboutTarget.startsWith("LIST ")) {
                     int l = Integer.parseInt(e.aboutTarget.substring(5));
                     switch (row) {
@@ -986,6 +1026,17 @@ public class DeskBlock extends BaseEntityBlock {
                         case 7 -> e.cycleListCfg(l, DeskEngine.LC_MASTER);
                         case 8 -> e.toggleListProp(l, DeskEngine.L_ASSERT);
                         case 9 -> e.toggleListProp(l, DeskEngine.L_HTP);
+                        case 10 -> e.g3.togglePhantom(l);
+                        case 11 -> e.g3.cycleBgPriority(l);
+                        case 12 -> e.toggleListProp(l, Gap3.L_OOS);
+                        case 13, 14, 15, 16 -> e.g4.toggleExcl(l, Gap4.X_BITS[row - 13]);
+                        case 17 -> {
+                            if (e.recFilter != 0 && e.selection.length == 0) {
+                                e.g4.tapParamFilter(false, l); // no channels picked: the parameters of the Filter keys
+                            } else {
+                                e.g4.tapChanFilter(false, l);
+                            }
+                        }
                         default -> { }
                     }
                 }
@@ -1071,6 +1122,10 @@ public class DeskBlock extends BaseEntityBlock {
                 }
             }
             case Displays.CHANNELS -> {
+                if (e.blind && e.format) {
+                    e.g4.sheetPick(row, col, e.g4.sheetFirst(e.displays.scroll[m]));
+                    return;
+                }
                 int[] shown = e.flexiChans();
                 if (row < shown.length) {
                     e.touchChannel(shown[row]);

@@ -118,7 +118,8 @@ public final class WebMirror {
                 Files.writeString(cfg, "# StageDesk web mirror: the port of the page on this computer (127.0.0.1 only)\nport=" + DEFAULT_PORT + "\n");
             }
             try (InputStream in = WebMirror.class.getResourceAsStream("/assets/stagedesk/web/mirror.html")) {
-                page = in == null ? "missing page".getBytes(StandardCharsets.UTF_8) : in.readAllBytes();
+                page = in == null ? "missing page".getBytes(StandardCharsets.UTF_8)
+                        : new String(in.readAllBytes(), StandardCharsets.UTF_8).replace("/*SHORTCUTS*/{}", dev.tonyd365.stagedesk.desk.Shortcuts.json()).getBytes(StandardCharsets.UTF_8);
             }
             byte[] rnd = new byte[12];
             new SecureRandom().nextBytes(rnd);
@@ -359,6 +360,11 @@ public final class WebMirror {
     /** Keyboard typing of the page, through the same path as typing in game. */
     static String type(Map<String, String> f) {
         DeskBlockEntity be = desk();
+        if (f.get("w") != null && be != null) {
+            // an Eos keyboard shortcut of the page (Shortcuts): the desk key's word goes to the desk as typed
+            CommandTyping.sendWordTo(be, f.get("w"));
+            return "{\"ok\":true}";
+        }
         if (be == null || !CommandTyping.active(be)) {
             return "{\"ok\":false}";
         }

@@ -85,6 +85,8 @@ public final class Effects {
          * trail (-1 even, else 0-200 % of the cycle between groups); attribute flags; duration in cycles (0 infinite). */
         public String label = "";
         public int entry, exit, entryTime = 20, exitTime = 20, grouping, trail = -1, attrs, cycles;
+        /** Random Modifier: -1 as before, 0 continuously random (a new behavior at every start), 1-9999 a fixed behavior. */
+        public int randMod = -1;
         /** F3 / F4: the chart of a Step or Absolute effect, one row per step (empty: the plain steps / colour list). */
         public final List<Step> chart = new ArrayList<>();
         /** F12: ten variables (0-100) the chart's On / Off / Level can name. */
@@ -191,6 +193,12 @@ public final class Effects {
         }
     }
 
+    /** A Global Effects fader: the source's size is scaled on top of what it has (called every tick). */
+    public void scaleSize(int src, int pct) {
+        int now = sizePct.getOrDefault(src, 100);
+        sizeOf(src, now * pct / 100);
+    }
+
     public void sizeOf(int src, int pct) {
         if (pct == 100) {
             sizePct.remove(src);
@@ -267,6 +275,127 @@ public final class Effects {
         return m != null && !m.containsKey(-1) && !m.isEmpty();
     }
 
+    /** Eos Effect Status overrides (p.655-658): per run, per channel (key 0 the whole run, else channel + 1) the Rate, Size, H Form,
+     * V Form (percent) and Axis (degrees) this cue / sub / the hand sets over the effect's own; {@link #UNSET} keeps the effect's. */
+    public static final int OV_RATE = 0, OV_SIZE = 1, OV_HFORM = 2, OV_VFORM = 3, OV_AXIS = 4, OV_N = 5, UNSET = Integer.MIN_VALUE;
+    private final java.util.IdentityHashMap<Run, java.util.Map<Integer, int[]>> ovr = new java.util.IdentityHashMap<>();
+
+    public static int[] noOverride() {
+        int[] a = new int[OV_N];
+        java.util.Arrays.fill(a, UNSET);
+        return a;
+    }
+
+    /** Sets one override of running effect n on {@code chans} (null: the whole effect); {@code value} UNSET removes it. Returns the runs it reached. */
+    public int override(int n, int[] chans, int what, int value) {
+        int hit = 0;
+        for (Run r : running) {
+            Effect e = settings(r);
+            if (r.effect() != n || e == null || r.stopAt() >= 0) {
+                continue;
+            }
+            java.util.Map<Integer, int[]> m = ovr.computeIfAbsent(r, k -> new java.util.HashMap<>());
+            if (chans == null) {
+                m.computeIfAbsent(0, k -> noOverride())[what] = value;
+                hit++;
+            } else {
+                for (int ch : chans) {
+                    if (java.util.Arrays.stream(r.chans()).anyMatch(x -> x == ch)) {
+                        m.computeIfAbsent(ch + 1, k -> noOverride())[what] = value;
+                        hit++;
+                    }
+                }
+            }
+            m.values().removeIf(a -> java.util.Arrays.stream(a).allMatch(x -> x == UNSET));
+            if (m.isEmpty()) {
+                ovr.remove(r);
+            }
+            if (what == OV_RATE) {
+                // the rate runs through the same clock as {BPM}: a factor on the effect's own tempo
+                double base = baseBpm(e);
+                java.util.Map<Integer, double[]> bm = bpmOv.computeIfAbsent(r, k -> new java.util.HashMap<>());
+                double c = clock(r.src());
+                for (int key : chans == null ? new int[] {-1} : chans) {
+                    if (value == UNSET || value == 100) {
+                        bm.remove(key);
+                    } else {
+                        double bpm = Math.max(0.01, base * value / 100.0);
+                        if (key < 0) {
+                            bm.keySet().removeIf(k -> k >= 0);
+                        }
+                        bm.put(key, new double[] {bpm, value / 100.0, scaledElapsed(r, key, c), c});
+                    }
+                }
+                if (bm.isEmpty()) {
+                    bpmOv.remove(r);
+                }
+            }
+        }
+        return hit;
+    }
+
+    /** Runs whose settings were edited by hand ({Attributes} override): Record / Update stores their own copy. */
+    public final java.util.Set<Run> attrOv = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
+    /** The run with a settings copy of its own (so an attribute override does not change the effect), keeping its overrides. */
+    public Run own(Run r) {
+        if (r.snap() != null) {
+            return r;
+        }
+        Effect se = effects.get(r.effect());
+        if (se == null) {
+            return r;
+        }
+        Run n = new Run(r.effect(), r.chans(), r.start(), r.stopAt(), r.src(), copyOf(se), r.sizes());
+        for (int i = 0; i < running.size(); i++) {
+            if (running.get(i) == r) {
+                running.set(i, n);
+            }
+        }
+        if (bpmOv.containsKey(r)) {
+            bpmOv.put(n, bpmOv.remove(r));
+        }
+        if (ovr.containsKey(r)) {
+            ovr.put(n, ovr.remove(r));
+        }
+        if (attrOv.remove(r)) {
+            attrOv.add(n);
+        }
+        return n;
+    }
+
+    /** The overrides of the running effect n: key (0 whole, else channel + 1) to its five values. */
+    public java.util.Map<Integer, int[]> overridesFull(int n) {
+        java.util.Map<Integer, int[]> out = new java.util.TreeMap<>();
+        for (Run r : running) {
+            java.util.Map<Integer, int[]> m = r.effect() == n && r.stopAt() < 0 ? ovr.get(r) : null;
+            if (m != null) {
+                m.forEach((k, v) -> out.put(k, v.clone()));
+            }
+        }
+        return out;
+    }
+
+    /** The overrides in force for a channel of a run: the whole-run ones, the channel's own over them. */
+    public int[] overrideFor(Run r, int ch) {
+        java.util.Map<Integer, int[]> m = ovr.get(r);
+        int[] o = noOverride();
+        if (m == null) {
+            return o;
+        }
+        int[] a = m.get(0), c = m.get(ch + 1);
+        for (int i = 0; i < OV_N; i++) {
+            o[i] = c != null && c[i] != UNSET ? c[i] : a != null ? a[i] : UNSET;
+        }
+        return o;
+    }
+
+    /** Whether some channels of the run have their own override (the "+" of the Effect Status and Effect Channels displays). */
+    public boolean channelOverrides(Run r) {
+        java.util.Map<Integer, int[]> m = ovr.get(r);
+        return m != null && m.keySet().stream().anyMatch(k -> k > 0);
+    }
+
     private double clock(int src) {
         Long at = frozenAt.get(src);
         return (at != null ? at : ticks) + clockShift.getOrDefault(src, 0.0);
@@ -326,6 +455,7 @@ public final class Effects {
         e.grouping = o.grouping;
         e.trail = o.trail;
         e.attrs = o.attrs;
+        e.randMod = o.randMod;
         e.cycles = o.cycles;
         o.chart.forEach(x -> e.chart.add(x.copy()));
         System.arraycopy(o.vars, 0, e.vars, 0, VARS);
@@ -394,6 +524,8 @@ public final class Effects {
     /** Drops runs whose exit or duration has run out (called each tick). */
     public void cleanup() {
         bpmOv.keySet().removeIf(k -> !running.contains(k));
+        ovr.keySet().removeIf(k -> !running.contains(k));
+        attrOv.removeIf(k -> !running.contains(k));
         running.removeIf(r -> {
             Effect e = settings(r);
             if (e == null) {
@@ -736,18 +868,24 @@ public final class Effects {
             double cyc = Math.max(1, e.cycle * 2);
             if ((e.attrs & RANDOM_RATE) != 0) {
                 // F7 Random Rate: each channel runs at its own speed (70-130 % of the cycle)
-                cyc *= 0.7 + Math.floorMod((long) idx * 7919L + 13, 61L) / 100.0;
+                cyc *= 0.7 + Math.floorMod((long) idx * 7919L + 13 + (e.randMod < 0 ? 0 : e.randMod == 0 ? r.start() : e.randMod * 104729L), 61L) / 100.0;
             }
             double now = r.stopAt() >= 0 && e.exit == 6 ? r.stopAt() : clock(r.src()); // Stop and Hold freezes it
             if (bpmOv.containsKey(r) && !(r.stopAt() >= 0 && e.exit == 6)) {
                 now = r.start() + scaledElapsed(r, ch, now);
             }
             int esize = e.size * sizePct.getOrDefault(r.src(), 100) / 100;
+            int[] ovv = ovr.isEmpty() ? null : overrideFor(r, ch);
+            if (ovv != null && ovv[OV_SIZE] != UNSET) {
+                esize = esize * ovv[OV_SIZE] / 100; // Effect Status Size: a percent of the effect's own size
+            }
+            double hform = ovv != null && ovv[OV_HFORM] != UNSET ? ovv[OV_HFORM] / 100.0 : 1, vform = ovv != null && ovv[OV_VFORM] != UNSET ? ovv[OV_VFORM] / 100.0 : 1;
+            double axis = ovv != null && ovv[OV_AXIS] != UNSET ? Math.toRadians(ovv[OV_AXIS]) : 0;
             // Grouping: channels in groups of n move together; Random Group shuffles the order once
             int n = nElems;
             int ord = idx;
             if ((e.attrs & RANDOM_GROUP) != 0) {
-                ord = (int) Math.floorMod((long) idx * 7919L + r.start(), (long) Math.max(1, n));
+                ord = (int) Math.floorMod((long) idx * 7919L + (e.randMod > 0 ? e.randMod * 104729L : r.start()), (long) Math.max(1, n));
             }
             int grp = e.grouping > 0 ? ord / e.grouping : ord;
             int groups = e.grouping > 0 ? (n + e.grouping - 1) / e.grouping : n;
@@ -836,10 +974,22 @@ public final class Effects {
                             h = graphAt(e.graph == null ? graphOf(e) : e.graph, ph + spread);
                             vv = graphAt(e.graph == null ? graphOf(e) : e.graph, ph + spread + 0.25);
                         }
-                        v += (float) ((what == DeskEngine.PAN ? h : vv) * esize / 2 * amp);
-                    } else if (target == what || color && what >= DeskEngine.RED && what <= DeskEngine.BLUE) {
+                        h *= hform;
+                        vv *= vform;
+                        // Axis turns the path round the centre
+                        double hr = h * Math.cos(axis) - vv * Math.sin(axis), vr = h * Math.sin(axis) + vv * Math.cos(axis);
+                        v += (float) ((what == DeskEngine.PAN ? hr : vr) * esize / 2 * amp);
+                    } else if (target == what || color && what >= DeskEngine.RED && what <= DeskEngine.BLUE
+                            || axis != 0 && (target == DeskEngine.PAN || target == DeskEngine.TILT) && (what == DeskEngine.PAN || what == DeskEngine.TILT)) {
                         double off = color ? (what - DeskEngine.RED) / 3.0 : 0;
                         double w = wave(e, ph + spread + off);
+                        // H / V Form: above 100 % the wave goes squarer (it saturates), below it flattens
+                        double form = what == DeskEngine.TILT ? vform : hform;
+                        w = Math.max(-1, Math.min(1, w * form));
+                        if (axis != 0 && (what == DeskEngine.PAN || what == DeskEngine.TILT)) {
+                            // Axis: the line the effect moves along in pan / tilt; 0 degrees is the effect's own parameter
+                            w *= (what == target) ? Math.cos(axis) : Math.sin(axis);
+                        }
                         if ((e.attrs & POSITIVE) != 0) {
                             w = (w + 1) / 2; // only above the channel's own value
                         } else if ((e.attrs & NEGATIVE) != 0) {
@@ -875,6 +1025,9 @@ public final class Effects {
             e.trail, e.attrs, e.cycles});
         if (e.bpm > 0) {
             c.putInt("bpm", e.bpm);
+        }
+        if (e.randMod != -1) {
+            c.putInt("rm", e.randMod);
         }
         c.putString("label", e.label);
         ListTag rows = new ListTag();
@@ -915,6 +1068,7 @@ public final class Effects {
         }
         e.label = c.getString("label");
         e.bpm = c.getInt("bpm");
+        e.randMod = c.contains("rm") ? c.getInt("rm") : -1;
         for (Tag t : c.getList("chart", Tag.TAG_COMPOUND)) {
             CompoundTag r = (CompoundTag) t;
             Step st = new Step();
@@ -942,6 +1096,13 @@ public final class Effects {
         effects.forEach((n, e) -> ef.putIntArray(Integer.toString(n), new int[] {e.type, e.pattern, e.param, e.size, e.cycle, e.steps,
             e.entry, e.exit, e.entryTime, e.exitTime, e.grouping, e.trail, e.attrs, e.cycles}));
         tag.put("effects", ef);
+        CompoundTag rm = new CompoundTag();
+        effects.forEach((n, e) -> {
+            if (e.randMod != -1) {
+                rm.putInt(Integer.toString(n), e.randMod);
+            }
+        });
+        tag.put("fxRand", rm);
         CompoundTag bp = new CompoundTag();
         effects.forEach((n, e) -> {
             if (e.bpm > 0) {
@@ -1017,6 +1178,7 @@ public final class Effects {
                     fe.cycles = a[13];
                 }
                 fe.label = tag.getCompound("fxLabels").getString(k);
+                fe.randMod = tag.getCompound("fxRand").contains(k) ? tag.getCompound("fxRand").getInt(k) : -1;
             }
         }
         CompoundTag fb = tag.getCompound("fxBpm");

@@ -4,6 +4,7 @@ import dev.architectury.networking.NetworkManager;
 import dev.tonyd365.stagedesk.StageDesk;
 import dev.tonyd365.stagedesk.desk.DeskBlockEntity;
 import dev.tonyd365.stagedesk.desk.DeskEngine;
+import dev.tonyd365.stagedesk.desk.Shortcuts;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.FriendlyByteBuf;
 import org.lwjgl.glfw.GLFW;
@@ -85,10 +86,55 @@ public final class CommandTyping {
         labelMode = false;
     }
 
+    /** Eos hotkeys (F8): the plain letters press the desk keys of the Eos keyboard shortcuts instead of typing words. */
+    private static boolean hotkeys;
+    /** A shortcut key that also makes a character: that character is not typed (until this time, in nanoseconds). */
+    private static long swallowUntil;
+
+    public static boolean hotkeys() {
+        return hotkeys;
+    }
+
+    /**
+     * An Eos computer-keyboard shortcut ({@link Shortcuts}): F1 Live, F2 Blind, F4 Format, F6 Stage, Control+D Data, Alt+C Color
+     * Palette ...; F8 switches the plain-letter hotkeys. Works while typing on the command line. True when the key was taken.
+     */
+    public static boolean shortcut(int key, int mods) {
+        if (!active()) {
+            return false;
+        }
+        String name = Shortcuts.glfwName(key);
+        if (name == null) {
+            return false;
+        }
+        boolean ctrl = (mods & GLFW.GLFW_MOD_CONTROL) != 0, alt = (mods & GLFW.GLFW_MOD_ALT) != 0, shift = (mods & GLFW.GLFW_MOD_SHIFT) != 0;
+        String combo = Shortcuts.combo(ctrl, alt, shift, name);
+        if (combo.equals(Shortcuts.TOGGLE)) {
+            hotkeys = !hotkeys;
+            return true;
+        }
+        checkLabel();
+        String k = Shortcuts.lookup(combo, hotkeys);
+        if (k == null || labelMode && !ctrl && !alt && !name.startsWith("F")) {
+            return false;
+        }
+        send(false);
+        sendHeld();
+        sendRaw(Shortcuts.word(k), false, false);
+        if (!ctrl) {
+            swallowUntil = System.nanoTime() + 80_000_000L;
+        }
+        return true;
+    }
+
     /** A typed character: letters, digits and + - / @ . build the word; a space sends it. */
     public static boolean charTyped(char c) {
         if (!active()) {
             return false;
+        }
+        if (System.nanoTime() < swallowUntil) {
+            swallowUntil = 0;
+            return true; // the character of a hotkey that was just pressed
         }
         checkLabel();
         if (labelMode) {
@@ -113,8 +159,16 @@ public final class CommandTyping {
     /** A pressed key: Enter sends the word and ends the command; Backspace and Delete edit the word (Backspace on nothing
      * is [Clear]); Left, Right, Home and End move in the word; Esc stops. */
     public static boolean keyPressed(int key) {
+        return keyPressed(key, 0);
+    }
+
+    /** As above, with the modifier keys held: the Eos shortcuts (F-keys, Control and Alt combinations) are tried first. */
+    public static boolean keyPressed(int key, int mods) {
         if (!active()) {
             return false;
+        }
+        if (shortcut(key, mods)) {
+            return true;
         }
         checkLabel();
         if (labelMode) {
@@ -251,6 +305,17 @@ public final class CommandTyping {
         sendRaw(w, enter, clear, false);
         if (!enter && !clear && "LABEL".equals(DeskEngine.typedKeyOf(w))) {
             labelMode = true; // the next words are the label's text
+        }
+    }
+
+    /** Sends a desk key's word to a desk without typing there (the web page's shortcuts). */
+    static void sendWordTo(DeskBlockEntity be, String w) {
+        DeskBlockEntity was = desk;
+        desk = be;
+        try {
+            sendRaw(w, false, false, false);
+        } finally {
+            desk = was;
         }
     }
 

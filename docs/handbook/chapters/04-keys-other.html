@@ -15,6 +15,7 @@ Cue 8 Execute Macro 5 Enter   a cue runs it</pre>
 <p>A good macro is something you do often and always the same way, such as clearing to a working state: Go To Cue Out followed by a work light level. Macros store presses, not results, so a macro that says <code>Group 1 @ 50</code> uses whatever Group 1 contains on the day it runs. Label them, because a number alone says nothing three weeks later.</p>
 
 <h3><kbd>Learn</kbd></h3>
+<p><kbd>Learn</kbd> alone offers the softkey <b>Learn Alert Time</b>: from then on the desk measures the time between your manual <kbd>Go</kbd> presses of the cue list and stores it in the cue that was run first (see Cue alerts in the chapter on playback). <kbd>Learn</kbd> again stops. The line shows <code>Learning Alerts After GO</code>.</p><h3><kbd>Learn</kbd></h3>
 <p>Records a macro from what you press.</p>
 <pre class="cmd">Learn 5 Enter            Learning Macro 5 (press Learn to end)
 1 Thru 5 @ 5 0 Enter
@@ -55,16 +56,27 @@ Query Greater Than 5 0 Enter  50 % or more
 Query Is In Group 1 Or Sub 3 Enter
 Query Park Enter</pre>
 <p>Softkeys supply the conditions: Full, Out, Cue, Group, Sub, Park, Capture, Mark, Effect, Assert, Block, Part, Is In, Isn't In, Can Be, Can't Be, Or, Less Than, Greater Than, and Unpatched (for Patch). Less Than and Greater Than include the number itself. An incomplete line answers <code>query what?</code>.</p>
+<p>Further conditions on the later softkey pages: Moves Only, Track, Up Moves, Down Moves, Live Moves, Dark Moves (read from the playing cue), Autoblock, Time and Delay (channels with a discrete time or a part delay), Marking (marked for a later cue), Broken Mark, Gel, Keywords (any of the ten text fields filled), <code>Text n</code> (that field filled) and <code>Type n</code> (a fixture type number). They join with Is In, Isn't In and Or like the rest.</p>
+
+<h3><kbd>Stage</kbd></h3>
+<p>Staging Mode lets you try changes without outputting them. Press <kbd>Stage</kbd>; the line ends with <code>Staging Mode</code>. Levels you set show in orange in Live and stay out of the output. <kbd>Copy To</kbd> <kbd>Enter</kbd> commits them to Live as manual (red) data. <kbd>Stage</kbd> again leaves the mode and keeps the buffer for next time; <kbd>Shift</kbd> <kbd>Stage</kbd> empties it. Record and Update are refused while staging. Live only; Blind and Highlight in staging are not in this version.</p>
+
+<h3><kbd>Off</kbd>, <kbd>Release</kbd>, <kbd>Spread</kbd>, <kbd>System</kbd></h3>
+<p>Press <kbd>Off</kbd> or <kbd>Release</kbd> (or <code>Man Override</code>, last softkey page) and then a fader's Load button. <strong>Off &amp; Load</strong> fades the list out, keeps its current and pending cues, and <kbd>Go</kbd> carries on in sequence. <strong>Release &amp; Load</strong> also drops the active cue (the first cue is pending). <strong>Shift &amp; Load</strong> additionally takes the list or sub off the fader. <strong>Escape &amp; Load</strong> unmaps every fader that holds that list, sub or palette. <strong>Man Override &amp; Load</strong> freezes a fade in progress; move the fader up to finish it by hand. <kbd>Spread</kbd> sets Grouping Spread in the effect editor. <kbd>System</kbd> opens the Browser, where Setup is.</p>
 <p>Query answers questions about the rig. Which lamps are on in cue 12 but should not be? Run <code>Query Cue 1 2 Enter</code> and look at the selection, or add conditions to narrow it. The result is an ordinary selection, so you can send it straight to a level, a group or a palette.</p>
 
 <h3><kbd>Fan</kbd></h3>
 <p>Spreads values across the selection; after <code>@</code> it works like <kbd>Thru</kbd>. Softkeys Mirror, Reverse and Random add a style.</p>
-<pre class="cmd">1 Thru 1 0 @ 0 Thru 1 0 0 Enter
+<p>Spreads values across the selection; after <code>@</code> it works like <kbd>Thru</kbd>. The softkeys after it are the Eos fan styles: Center (the middle channel keeps the start value, the two halves go in opposite directions), Reverse, Mirror Out (the middle channel is the start, both ends the end value; <code>Mirror</code> typed is the same), Repeat (the number of channels before the pattern repeats), Cluster (the number of clusters of equal value), Random Channels and Forward (back to numeric order). More SK turns to Forward. A style stays for the next fans that use <kbd>Fan</kbd> until another is chosen; a fan without <kbd>Fan</kbd> is linear.</p><pre class="cmd">1 Thru 1 0 @ 0 Thru 1 0 0 Enter
 1 Thru 1 0 @ 0 Fan 1 0 0 Enter
 1 Thru 1 0 @ 0 Thru 1 0 0 Mirror Enter     full in the middle, 0 at both ends
 1 Thru 1 0 @ 0 Thru 1 0 0 Reverse Enter
 1 Thru 1 0 @ 0 Thru 1 0 0 Random Enter</pre>
-<p>The message is <code>Fan 0 to 100 Mirror over 10 ch</code>. The order of the fan is the order of the selection, so pick channels in the direction you want, or use Offset to reorder them first.</p>
+1 Thru 1 0 @ 0 Thru 1 0 0 Random Enter
+1 Thru 1 2 @ 5 0 Thru 7 0 Fan Repeat 3 Enter   50 60 70 50 60 70 ...
+1 Thru 1 2 @ 5 0 Thru 8 0 Fan Cluster 4 Enter  1-3 at 50, 4-6 at 60, 7-9 at 70, 10-12 at 80
+1 Thru 9 @ 5 0 Thru 8 0 Fan Center Enter       the middle channel stays at 50
+1 Thru 8 @ 0 Thru 7 0 Fan Random Channels Enter</pre><p>The message is <code>Fan 0 to 100 Mirror over 10 ch</code>. The order of the fan is the order of the selection, so pick channels in the direction you want, or use Offset to reorder them first.</p>
 <p>Fanning is not limited to intensity. With a parameter named, the same syntax spreads pan, tilt or a colour component, for example to open a row of movers into a sunburst. Fanned values are ordinary manual values, one per channel; once recorded, the cue does not remember that they were made by a fan. To change the spread, type the fan again with new end values.</p>
 
 <h3><kbd>About</kbd></h3>
@@ -176,6 +188,11 @@ Next                   the next target</pre>
 <tr><td>Recall From</td><td>Cue, Sub, Park, Group, IP, FP / CP, BP, Preset, Only Levels, Only Active, HTP / Sneak, Intensity, Focus, Color, Beam, Make Absolute</td></tr>
 <tr><td>Go To Cue</td><td>Moves Only, Use Marks, Time, @, Out, Next</td></tr>
 <tr><td>Query</td><td>Full, Out, Cue, Group, Sub, Park / Capture, Mark, Effect, Assert, Block, Part / Is In, Isn't In, Can Be, Can't Be, Or, Less Than / Greater Than, Unpatched</td></tr>
+<tr><td>Go To Cue on the line</td><td>Complete, Minus Links, Manual, Scenes, Moves Only, Use Marks / Single Param, Multi Param, Time, At, Out, Next</td></tr>
+<tr><td>Preview on the line</td><td>Previous, Pending, Next, Last, Preview</td></tr>
+<tr><td>Learn on the line</td><td>Learn Alert Time</td></tr>
+<tr><td>A cue, then Copy To</td><td>Notes Only, Scene Only, Labels Only (channels: DMX, From Absolute, Live; sub: Attrs Only, Labels Only)</td></tr>
+<tr><td>@ ... Thru typed (a fan)</td><td>Center, Reverse, Mirror Out, Repeat, Cluster, Random Channels / Forward, Fan, High, Sneak</td></tr>
 <tr><td>Address on the line</td><td>Check, Flash, Full, Out, Next, Last</td></tr>
 <tr><td>Highlight on, empty line, Live</td><td>High, Rem Dim, Make Manual, Make Null, Select Manual, Select Active</td></tr>
 <tr><td>Cue List Index showing, empty line</td><td>Partition, Autoblock Clean, Solo Mode, Execute, Properties, Edit</td></tr>
@@ -235,6 +252,17 @@ Shift Tab            clear tabs (twice: all monitors)</pre>
 
 <h3><kbd>Data</kbd></h3>
 <p>Shows the values behind palette references until the next key. Press twice to latch it (<code>Data Latched</code>), then once more to release. In Patch, it cycles the address view: as entered, absolute, or offset in the universe.</p>
+
+<h3>Staging, Data and the keyboard</h3>
+<p><kbd>Stage</kbd> starts Staging Mode in Live or Blind; staged parameters show in orange and a second press commits them. The key blinks if the buffer is still full after you leave. <kbd>Data</kbd> hides or shows parameters and categories (also by tapping a tile). Each display's <code>Configuration</code> row in the Displays menu holds its own options. On the web mirror and in game the computer keyboard works: <kbd>F1</kbd> Live, <kbd>F2</kbd> Blind, <kbd>F4</kbd> Format, <kbd>F6</kbd> Stage, <kbd>Ctrl</kbd>/<kbd>Alt</kbd> plus letters for other keys, <kbd>F8</kbd> for single-letter hotkeys. In Blind, <kbd>Format</kbd> is the Blind Spreadsheet: targets down, channels and parameters across, edits at once.</p>
+<p>The File browser's Export / Import writes CSV patch, CSV cues and USITT ASCII cues, and reads CSV patch and ASCII cues back.</p>
+
+<h3>Fans, Patch, faders and events (batch 5a)</h3>
+<p>A level, a time or a list of references with <kbd>Thru</kbd> fans: <code>1 Thru 5 Int Palette 1 Thru 3</code>, <code>1 Thru 5 Time 6 Thru 10</code>, <code>Cue 1 Thru 5 Delay 6 Thru 8 Fan Mirror</code>. In Patch, <code>Copy To</code> has Plus Show, Only Show and Only Text; <code>Move To</code> and <code>Swap</code> take the whole show; <code>At 3 /</code> moves channels to a universe and <code>Address 2 / Copy To Copy To Address 3 /</code> a whole universe. <code>Stop Effect</code> twice after channels is Stop All. Faders can be Master Only or Global Effects, <code>Fader 1 At 30</code> sets a level, <code>Rate 50</code> slows playback, <code>Effect 3 Random Modifier 7</code> fixes a random effect, and <code>Event 1 / 1 Level By Address 2 / 1</code> with <code>Time After Sunrise</code> are show control actions.</p>
+
+<h3>Multicell, Augment3d, Magic Sheet tools and frames (batch 5b)</h3>
+<p><code>5 Cells 4</code> makes channel 5 a multicell fixture: cell addresses follow each other, <code>5.1</code> selects cell 1, <code>5.1 Thru 5.4</code> a range, <code>5.</code> every cell, and <code>5.1 At 50</code> sets a cell to half of the master's level. The Augment3d display (Tab 38) is a 3D view you can orbit with its buttons; tap a fixture to select it, tap or drag the floor to aim the selected moving lights (staged while Staging is on). <code>5 Position 2 / 6 / Minus 3</code> and <code>5 Orientation 90</code> set a fixture's place and are listed in the Patch display's Augment3d sub-tab. In the Magic Sheet editor <code>Line</code>, <code>Box</code>, <code>Array 4 / 3</code> and <code>Align 1</code> lay out the sheet. A monitor's tab tools menu has <code>Frames</code>, which splits it into up to sixteen frames with their own tabs; Lock Frame and Open New Tabs In This Frame belong to a frame.</p>
+<p>Multicell fixtures go further: cell values are recorded into cues, palettes, presets and groups, <code>5 Minus Cells</code> is the master only, <code>Group Cells</code> selects the cells of fixtures, <code>Edit Multicell</code> sets a cell's DMX offset and whether the master is over it, <code>5 Thru 8 Convert to Cell</code> turns channels into cells, and Flexichannel's Cells Off / Masters Off switch the Live tiles. Frames go up to 16 with Split Frame, Merge Frame and Edge In / Out; the Magic Sheet editor adds <code>Obj Position x / y</code> (free places), <code>Obj Group</code> and <code>Background n</code> (a .png from config/stagedesk/magicsheets). The Augment3d aim uses a fixture's yaw, pitch and roll.</p>
 
 <h2>Try it</h2>
 <ol>

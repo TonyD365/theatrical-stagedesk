@@ -85,7 +85,7 @@ public final class Playback {
             e.allFade(cues, key, ownTimes && c.rate != 100 && c.rate > 0 ? down * 100 / c.rate : down);
         }
         // {Link/Loop}: the linked cue goes to pending (a loop only so many times)
-        pending = DeskEngine.linkAfter(cues, list, key, loopsLeft);
+        pending = e.goMinusLinks ? -1 : DeskEngine.linkAfter(cues, list, key, loopsLeft);
         Integer after = current < 0 ? null : cues.higherKey(current);
         boolean inSeq = after != null && after == key || e.goMovesOnly;
         fades.paused = false;
@@ -100,12 +100,14 @@ public final class Playback {
         int longest = CueRun.run(e, fades, moved, stamp, cues, list, key, inSeq, up, down, delay);
         fades.partial = 1;
         e.syncFx(list, cues, key, inSeq);
-        e.queueMacro(c.execMacro);
-        e.fireExecutes(c, list);
+        if (!e.goMinusLinks) {
+            e.g3.inSeq = inSeq;
+            e.fireExecutes(c, list);
+        }
         current = key;
         sinceGo = 0;
         // follow counts from Go, hang from the end of the fade (a negative hang lets the next cue overlap)
-        autoGoAt = c.follow >= 0 ? c.follow * 2 : c.hang != -1 ? Math.max(0, longest + c.hang * 2) : -1;
+        autoGoAt = e.goMinusLinks ? -1 : c.follow >= 0 ? c.follow * 2 : c.hang != -1 ? Math.max(0, longest + c.hang * 2) : -1;
         if (!fades.fading()) {
             CueRun.mark(e, fades, cues, current);
         }
@@ -157,7 +159,8 @@ public final class Playback {
             return "Go " + list + "/" + DeskEngine.cueName(k) + ": Man";
         }
         if (cut || c.timeDis) {
-            fadeTo(e, k, stamp, 0, 0, 0); // a cut (Shift & Go) or a cue with Time Disable
+            int tdt = cut ? 0 : e.g3.tdTime; // Timing Disable time (Setup, 0 by default)
+            fadeTo(e, k, stamp, tdt, tdt, 0); // a cut (Shift & Go) or a cue with Time Disable
         } else {
             int up = e.tempTime >= 0 && e.tempKey == k ? e.tempTime : c.up, dn = e.tempTime >= 0 && e.tempKey == k ? e.tempTime : c.down;
             fadeTo(e, k, stamp, up, dn, e.tempTime >= 0 && e.tempKey == k ? 0 : c.delay);
@@ -238,6 +241,40 @@ public final class Playback {
         frozen = false;
         e.fx.thaw(list);
         return (release ? "Release " : "Off ") + list;
+    }
+
+    /** [Off] & [Load] (Eos p.645): like Off, but the current and pending cues remain, so Go runs the list on in sequence. */
+    public String offKeep(DeskEngine e) {
+        int c = current, p = pending;
+        String r = off(e, false);
+        current = c;
+        pending = p;
+        return r;
+    }
+
+    /** {Man Override} & [Load] (Eos p.645): the fade in progress is frozen where it is and the fader finishes it by hand; the
+     * override lets go by itself when the fader reaches the top. */
+    public String manOverride(DeskEngine e) {
+        TreeMap<Integer, DeskEngine.Cue> cues = e.lists.get(list);
+        if (slot < 0 || current < 0 || cues == null || !fades.fading()) {
+            return "Man Override: nothing is fading on list " + list;
+        }
+        xFrom = play.clone();
+        xTo = new float[CH];
+        xFromP = new float[CH][NP];
+        xToP = new float[CH][NP];
+        for (int ch = 0; ch < CH; ch++) {
+            xTo[ch] = e.trackedLevel(cues, current, ch);
+            for (int q = 0; q < NP; q++) {
+                xFromP[ch][q] = playP[ch][q];
+                xToP[ch][q] = e.trackedParam(cues, current, ch, q);
+            }
+        }
+        fades.clear();
+        manualKey = current;
+        releasing = false;
+        e.subLevel[slot] = 0;
+        return "Man Override: fader " + (slot + 1) + " finishes Cue " + DeskEngine.cueName(current);
     }
 
     /** Assert: the list takes every channel it holds again (its latest move, whatever the others did since). */
@@ -341,6 +378,7 @@ public final class Playback {
         }
         float factor = slot >= 0 && e.pbType(this) == DeskEngine.FT_RATE ? e.subLevel[slot] / 50F : 1;
         factor *= e.subRateFactor();
+        factor *= e.g5.rateFactor(slot);
         if (autoGoAt >= 0 && !fades.paused && (sinceGo += factor) >= autoGoAt) {
             autoGoAt = -1;
             go(e, ++e.moveStamp);

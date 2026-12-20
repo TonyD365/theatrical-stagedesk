@@ -182,7 +182,8 @@ public class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> {
             boolean shortKey = SHORT.contains(k.key());
             p.box(k.u0(), k.u1(), k.d0(), k.d1(), DECK, DECK + (shortKey ? 0.3 : 0.45), num ? KEY_NUM : KEY, light);
             String[] lines = keyLabel(k.key()).split("\n");
-            boolean on = k.key().equals("HILITE") && e.highlight;
+            int stg = k.key().equals("STAGE") ? e.g4.stageLed() : 0;
+            boolean on = k.key().equals("HILITE") && e.highlight || stg == 1 || stg == 2 && System.currentTimeMillis() / 500 % 2 == 0; // [Stage]: lit in Staging Mode, blinking with a buffer
             int color = on ? 0xFFFFD54A : TXT;
             if (shortKey) {
                 p.topText(lines[0], cw(lines[0], 0.55, k.u0(), k.u1()), k.d1() + 0.85, DECK, 0.55, 0xFF20242A);

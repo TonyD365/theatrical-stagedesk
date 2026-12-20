@@ -41,10 +41,31 @@
 <li>Press <strong>Go</strong> again for each cue.</li>
 <li>Press <strong>Stop/Back</strong> during a fade to hold it (<code>Fade held</code>). <strong>Go</strong> resumes it. Pressing Stop/Back again, or with no fade, goes back one cue in 1 s.</li>
 </ol>
+<p>To let go of a list: <kbd>Off</kbd> then the fader's Load fades it out and keeps the cues, <kbd>Release</kbd> then Load also drops the active cue, <kbd>Shift</kbd> and Load empties the fader, <kbd>Escape</kbd> and Load unmaps every fader with that list. To finish a fade by hand, press <code>Man Override</code> and the fader's Load, then raise the fader.</p>
 <figure><img src="../../images/wiki/doc-psd-split.jpg" alt=""><figcaption>Split PSD with a status panel and cue list.</figcaption></figure>
 <h3>Jump to a cue</h3>
 <p><code>Go To Cue 5 Enter</code> plays cue 5 from wherever you are, in the Go To Cue time of 5 s by default. Add a time, <code>Go To Cue 5 Time 1 Enter</code>. To play cue 5 of list 2 type <code>Go To Cue 2 / 5 Enter</code>. Note that <code>Cue 5 Enter</code> only selects the cue for editing.</p>
-<h3>Cut instead of fade</h3>
+<p>Pressing <kbd>Go To Cue</kbd> shows the modifiers as softkeys (More SK turns the page). Type the cue first and the modifier after it; a <code>Time</code> always comes last.</p>
+<pre class="cmd">Go To Cue 4 Complete Enter        cue 4 and its follow / hang cues as one fade, every link still fires
+Go To Cue 2 @ 5 0 Complete Enter  50 % of the way
+Go To Cue Go To Cue               posts Complete
+Go To Cue 4 Minus Links Enter     no follow / hang, link, macro or execute
+Go To Cue 5 Minus Links Time Enter  cue times, but no follow / hang
+Go To Cue 6 Manual Enter          the master faders run it
+Go To Cue Scenes Enter            lists the scenes (cues with a Scene name)
+Go To Cue Scenes 2 Enter          goes to the cue that starts scene 2
+Go To Cue 1 Single Param Enter    channels of intensity-only fixtures
+Go To Cue 2 Multi Param Moves Only Enter   moves of multi-parameter fixtures</pre>
+<p>Timecode is not offered (there is no timecode source). Moves Only and Use Marks are described in the cue options.</p>
+<h3>Cue alerts</h3>
+<p>A cue alert tells you when the next manual <kbd>Go</kbd> is expected. It is only a reminder, not a follow time, so a cue with follow or hang cannot have one.</p>
+<pre class="cmd">Learn Learn Alert Time           start learning; the line says Learning Alerts After GO
+Go ... Go ... Go                 each Go stores the time since the Go before into the cue run first
+Learn                            stop
+Cue 5 Alert Time 8 Enter         type one by hand (8 s)
+Cue 5 Alert Time + 2 Enter       adjust it (Alert Time - 3 lowers it; no time clears it)</pre>
+<p>The PSD has an Alert column before Notes. While learning it counts up in red after each manual Go. Once learned, a Go to that cue starts a countdown; under 5 s it turns gold and at 0 it turns green until the next Go. A follow or hang is not a manual Go and does not restart the timer.</p>
+<h3>Cut instead of fade</h3><h3>Cut instead of fade</h3>
 <p><kbd>Shift</kbd> then <strong>Go</strong> runs the next cue in no time. <kbd>Shift</kbd> then <strong>Stop/Back</strong> cuts back.</p>
 <h3>Fade by hand</h3>
 <ol>

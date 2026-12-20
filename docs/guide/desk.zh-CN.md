@@ -281,7 +281,7 @@ A 是左边的手柄,B 是右边的。它们配合起来是一个分体式交叉
 | --- | --- |
 | Patch | 与 `Address Patch` 键相同。 |
 | High | 切换 Highlight(选区到 Highlight 电平,Setup 默认 100 %;Next / Last 列表的其余通道在 Lowlight 预设,Setup 默认无;Setup 还有 Highlight Rem Dim,作用于未选中的通道)。在 Highlight 中再按一次即退出,不用按 Enter。 |
-| Release | 仅 Blind:把选中通道的数据从 Blind 的 cue 或目标里移除(Live 里:`Error: Release is a Blind function`)。 |
+| Release | 仅 Blind:把选中通道的数据从 Blind 的 cue 或目标里移除(Live 里用于 Release & Load:先按它,再按推子的 Load)。 |
 | Home | `1 Home Enter` 让参数归位(不动强度)。 |
 | Univ-, Univ+ | 选择 DMX universe(1-64)。Patch 和 Output Viewer 显示页随之变化。 |
 | Format, Blind, Live | 与同名的台面按键相同。 |
@@ -418,3 +418,10 @@ PSD 的底部一行显示 Grand Master(`GM 100%`),以及红色的 `BLACKOUT`。
 - 也可以用电脑键盘在命令行上打字;不认识的词会显示 `Do you mean ...?`([命令行](commands.zh-CN.md#用电脑键盘打字))。
 
 上文标有 "not in this version yet" 的按键没有接任何功能,按了没有反应。
+
+## Setup 与 cue 列表补充(Eos 缺口第 3 批)
+
+- **Setup > Manual Timing**(Intensity Up / Down、Focus、Color、Beam;默认 0):手动改动和调色板调用按这些时间渐变。
+- **Go To Cue Time / Back Time** 可设为 `[Cue]`(使用该 cue 自己的时间);**Timing Disable Time** 是 Time Disable cue 的时间(默认 0,即切换)。
+- **Home Preset / Preheat Preset**(System):Home 和 `Preheat Preset` 通道的值取自一个预设。**Startup Macro / Shutdown Macro** 在控台启动或方块移除时运行。
+- **Cue 列表:**`Phantom`(Go 不改变选中的 cue)、Background Priority 1-10(默认 4)和 OOS Sync 在列表的 About 里。

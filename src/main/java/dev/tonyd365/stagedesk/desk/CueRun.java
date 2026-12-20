@@ -61,6 +61,12 @@ final class CueRun {
             if (!e.partOk(list, ch)) {
                 continue; // outside the list's partition
             }
+            if (e.goChanFilter != 0 && (e.goChanFilter == 2) != DeskEngine.multiParam(e, ch)) {
+                continue; // Go To Cue {SingleParam} / {MultiParam}
+            }
+            if (!e.g4.listPlays(list, ch)) {
+                continue; // the list's Chan Filter
+            }
             boolean assertCh = asserts(e, list, c, ch) && holds(cues, cue, ch);
             int[] pt = back ? null : c.parts.get((int) c.part[ch]);
             int chUp = (pt != null ? pt[0] : up) * 2, chDown = (pt != null ? pt[1] : down) * 2, chDelay = (pt != null ? pt[2] : delay) * 2;
@@ -68,9 +74,12 @@ final class CueRun {
             if (!back && c.chTime[ch * 4] >= 0) {
                 chUp = chDown = c.chTime[ch * 4] * 2;
             }
+            if (!back && c.chDelay[ch] >= 0) {
+                chDelay = c.chDelay[ch] * 2; // discrete delay
+            }
             int to = e.trackedLevel(cues, cue, ch);
             boolean anyP = false;
-            boolean mvI = c.expl[ch] || assertCh || !inSeq && Math.abs(f.targetI(ch) - to) > 0.001F;
+            boolean mvI = (c.expl[ch] || assertCh || !inSeq && Math.abs(f.targetI(ch) - to) > 0.001F) && e.g4.listParamOk(list, DeskEngine.INT);
             if (mvI) {
                 boolean dn = to < f.out[ch];
                 int dl = dn && ddelay >= 0 ? ddelay : chDelay;
@@ -81,7 +90,7 @@ final class CueRun {
             boolean rgb = false;
             for (int q = 0; q < NP; q++) {
                 float tp = e.trackedParam(cues, cue, ch, q);
-                boolean mv = c.explP[ch * NP + q] || assertCh || !inSeq && Math.abs(f.targetP(ch, q) - tp) > 0.001F;
+                boolean mv = (c.explP[ch * NP + q] || assertCh || !inSeq && Math.abs(f.targetP(ch, q) - tp) > 0.001F) && e.g4.listParamOk(list, q);
                 anyP |= mv;
                 rgb |= mv && q >= DeskEngine.RED && q <= DeskEngine.BLUE;
             }
@@ -97,7 +106,7 @@ final class CueRun {
             }
             for (int q = 0; q < NP; q++) {
                 float tp = e.trackedParam(cues, cue, ch, q);
-                boolean mv = c.explP[ch * NP + q] || assertCh || !inSeq && Math.abs(f.targetP(ch, q) - tp) > 0.001F;
+                boolean mv = (c.explP[ch * NP + q] || assertCh || !inSeq && Math.abs(f.targetP(ch, q) - tp) > 0.001F) && e.g4.listParamOk(list, q);
                 if (!mv && !(path != 0 && rgb && q >= DeskEngine.RED && q <= DeskEngine.BLUE)) {
                     continue;
                 }
@@ -126,10 +135,13 @@ final class CueRun {
     static void useMarks(DeskEngine e, Fades f, TreeMap<Integer, DeskEngine.Cue> cues, int key) {
         DeskEngine.Cue c = cues.get(key);
         for (int ch = 0; ch < CH; ch++) {
-            if (!(c.mark || c.markCh[ch] || e.autoMark) || f.out[ch] > 0 || e.trackedLevel(cues, key, ch) <= 0) {
+            if (!(c.mark || c.markCh[ch] || e.autoMark && !c.autoMarkOff) || f.out[ch] > 0 || e.trackedLevel(cues, key, ch) <= 0) {
                 continue;
             }
             for (int q = 0; q < NP; q++) {
+                if (c.markMask[ch] != 0 && (c.markMask[ch] & (1 << (q + 1))) == 0) {
+                    continue; // a per-parameter mark: the other parameters move live
+                }
                 f.snapP(ch, q, e.trackedParam(cues, key, ch, q));
             }
         }
@@ -144,12 +156,16 @@ final class CueRun {
         if (next == null) {
             return;
         }
+        refMarks(e, f, cues, current);
         DeskEngine.Cue nc = cues.get(next);
         for (int ch = 0; ch < CH; ch++) {
-            if (!(nc.mark || nc.markCh[ch] || e.autoMark) || f.out[ch] > 0 || f.fadingI(ch) || e.trackedLevel(cues, next, ch) <= 0) {
+            if (!(nc.mark || nc.markCh[ch] || e.autoMark && !nc.autoMarkOff) || f.out[ch] > 0 || f.fadingI(ch) || e.trackedLevel(cues, next, ch) <= 0) {
                 continue;
             }
             for (int q = 0; q < NP; q++) {
+                if (nc.markMask[ch] != 0 && (nc.markMask[ch] & (1 << (q + 1))) == 0) {
+                    continue; // a per-parameter mark: the other parameters move live
+                }
                 float tp = e.trackedParam(cues, next, ch, q);
                 if (Math.abs(f.targetP(ch, q) - tp) <= 0.001F) {
                     continue;
@@ -161,6 +177,34 @@ final class CueRun {
                     tenths = tenths * 100 / nc.rate;
                 }
                 f.moveP(ch, q, tp, 0, tenths * 2);
+            }
+        }
+    }
+
+    /**
+     * Reference marks that name this cue ({@code [chans] Mark Cue n}, Mark Earliest): a later source cue holds the channel's
+     * markCue = this cue, so the channel's parameters move to the source cue's values while this cue has finished and the channel is dark.
+     */
+    static void refMarks(DeskEngine e, Fades f, TreeMap<Integer, DeskEngine.Cue> cues, int current) {
+        for (var en : cues.tailMap(current, false).entrySet()) {
+            DeskEngine.Cue sc = en.getValue();
+            for (int ch = 0; ch < CH; ch++) {
+                if (sc.markCue[ch] != current || f.out[ch] > 0 || f.fadingI(ch) || e.trackedLevel(cues, en.getKey(), ch) <= 0) {
+                    continue;
+                }
+                for (int q = 0; q < NP; q++) {
+                    if (sc.markMask[ch] != 0 && (sc.markMask[ch] & (1 << (q + 1))) == 0) {
+                        continue;
+                    }
+                    float tp = e.trackedParam(cues, en.getKey(), ch, q);
+                    if (Math.abs(f.targetP(ch, q) - tp) <= 0.001F) {
+                        continue;
+                    }
+                    int cat = DeskEngine.category(q);
+                    int ct = cat == 0 ? sc.ftime : cat == 1 ? sc.ctime : sc.btime;
+                    int tenths = e.markTime > 0 ? e.markTime : ct >= 0 ? ct : sc.up;
+                    f.moveP(ch, q, tp, 0, tenths * 2);
+                }
             }
         }
     }
