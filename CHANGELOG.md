@@ -1,6 +1,15 @@
 # Changelog
 
-## Unreleased
+## 2.3.0 (2026-12-19)
+
+### Eos look
+Desk screens and the desks themselves now look like Eos; placed desks must be broken and placed again (new footprint).
+- **Bigger monitors on the SD-1 and SD-X:** the glass is taller (26 to 35 units) and wider (46 to 58 units, about 26%). Text keeps its size; the extra width opens up the column spacing and margins on every display instead of squeezing in more columns, and rows are taller. The whole control surface is scaled up to match: the deck is as wide as the two monitors (keys, faders, encoders, wheels and labels grow in proportion, they are not spread out), so the SD-1 is now 8 blocks wide and 4 deep and the SD-X 10 wide and 4 deep, with no overhanging or half-empty blocks. Desks placed with an earlier version need to be broken and placed again.
+- **Eos look, step 1 (Home / Live screen):** the desk screens use the Inter typeface instead of the Minecraft font (characters it lacks, such as Chinese, still come from the Minecraft font). The Home screen is redrawn to Eos sizes: one continuous 29-column channel grid (Group Channels By 5 is now off by default), Eos text sizes in Inter Medium, the Eos top bar (page buttons, wand, fixture, camera and keypad icons, clock), the List / Proportional cue table with two-line headers, the tab bar and the command line ("User 1" at the right).
+- **Eos look, step 2:** Eos-height command line (one thin line) and tab bar; tabs as wide as their label, the close mark only on the front tab; the cue table and channel grid fill the screen as on Eos; smooth line icons (gear, +, wand, fixture, camera). All screens use shared Eos colours (amber, panels, edges, labels) and Eos list density (20 px rows, Eos text size).
+- **Eos look, step 3 (Home):** Eos-size channel cells (rounded edge, number band, line, black level band, foot; 32 a row), boxed rounded tabs with the gear in its own box, a thin Eos top bar, and monitor 1's Eos bottom rows: the triangle row, the command line with search icon, User / Offline boxes and status circle, and the softkey row (encoder categories, CL graphic, Preview Address ... More SK).
+- **Tabs fill the taller monitors:** the Color Picker (CIE chart with its side strip and controls, and the colour palette grid), the Effect editor graph, Direct Selects buttons, Fader Configuration page rows and the Output Viewer rows stretch to the whole tab; text keeps its size.
+- **Scrolling:** the Patch type picker and every ML Controls area now scroll with the mouse wheel in game (they did only on the web page), and lists scroll by dragging: hold the button and move the crosshair in game, or drag on the web mirror. The Patch display drops the orange "Patch" title Eos does not have.
 
 Eos gap batch 5b (builds on batch 5a): multicell fixtures, frames, Magic Sheet layout tools and the Augment3d display.
 
@@ -99,16 +108,6 @@ Eos gap batch 1: more of the Eos manual's shortcuts, Go To Cue modifiers, Cue Al
 
 ### Changes
 - A new desk records effects into presets only when Setup > Record Effects In Presets is on (Eos default). Shows saved before keep recording them.
-- **Bigger monitors on the SD-1 and SD-X:** the glass is taller (26 to 35 units) and wider (46 to 58 units, about 26%). Text keeps its size; the extra width opens up the column spacing and margins on every display instead of squeezing in more columns, and rows are taller. The whole control surface is scaled up to match: the deck is as wide as the two monitors (keys, faders, encoders, wheels and labels grow in proportion, they are not spread out), so the SD-1 is now 8 blocks wide and 4 deep and the SD-X 10 wide and 4 deep, with no overhanging or half-empty blocks. Desks placed with an earlier version need to be broken and placed again.
-- **Eos look, step 1 (Home / Live screen):** the desk screens use the Inter typeface instead of the Minecraft font (characters it lacks, such as Chinese, still come from the Minecraft font). The Home screen is redrawn to Eos sizes: one continuous 29-column channel grid (Group Channels By 5 is now off by default), Eos text sizes in Inter Medium, the Eos top bar (page buttons, wand, fixture, camera and keypad icons, clock), the List / Proportional cue table with two-line headers, the tab bar and the command line ("User 1" at the right).
-
-- **Eos look, step 2:** Eos-height command line (one thin line) and tab bar; tabs as wide as their label, the close mark only on the front tab; the cue table and channel grid fill the screen as on Eos; smooth line icons (gear, +, wand, fixture, camera). All screens use shared Eos colours (amber, panels, edges, labels) and Eos list density (20 px rows, Eos text size).
-
-- **Eos look, step 3 (Home):** Eos-size channel cells (rounded edge, number band, line, black level band, foot; 32 a row), boxed rounded tabs with the gear in its own box, a thin Eos top bar, and monitor 1's Eos bottom rows: the triangle row, the command line with search icon, User / Offline boxes and status circle, and the softkey row (encoder categories, CL graphic, Preview Address ... More SK).
-
-- **Tabs fill the taller monitors:** the Color Picker (CIE chart with its side strip and controls, and the colour palette grid), the Effect editor graph, Direct Selects buttons, Fader Configuration page rows and the Output Viewer rows stretch to the whole tab; text keeps its size.
-
-- **Scrolling:** the Patch type picker and every ML Controls area now scroll with the mouse wheel in game (they did only on the web page), and lists scroll by dragging: hold the button and move the crosshair in game, or drag on the web mirror. The Patch display drops the orange "Patch" title Eos does not have.
 
 ### Credits
 - Inter typeface, Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter), SIL Open Font License 1.1 (assets/stagedesk/font/inter-ofl.txt).
