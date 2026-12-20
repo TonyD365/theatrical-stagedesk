@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+Eos gap batch 5b (builds on batch 5a): multicell fixtures, frames, Magic Sheet layout tools and the Augment3d display.
+
+### New
+- **Multicell fixtures:** `5 Cells 4`, cells `5.1`, `5.1 Thru 5.4`, `5.` (every cell), `5.0` (master); cell intensity as a percent of the master, cell colors, one address block per cell, saved with the show.
+- **Frames:** each monitor splits into up to 16 frames with their own tabs; Lock Frame and Open New Tabs In This Frame belong to a frame; saved with the show.
+- **Magic Sheet editor:** `Line`, `Box` (behind the other objects), `Array`, `Align`.
+- **Augment3d (Tab 38):** a 3D view of the rig on the desk screen with orbit and zoom, tap a fixture to select its channel, tap or drag the floor to aim selected moving lights, staged aim previewed in orange; Patch **Augment3d** sub-tab with `Position` and `Orientation` per channel.
+
+### Finished later in batch 5b
+- **Multicell:** cell values are recorded into cues (and track), palettes, presets and groups; `Group Cells`, `Minus Cells`, `Convert to Cell`, `Edit Multicell` (DMX offset, own level) and Flexichannel **Cells Off / Masters Off**; Live shows a tile per cell.
+- **Frames:** up to 16 frames, 9 and 16 frame layouts, **Split Frame**, **Merge Frame** and **Edge In / Out** resize rows in the tab tools menu; each frame lays its tab out at the frame's real size (rows and columns reflow, text stays normal size); own layouts are saved.
+- **Magic Sheet:** `Obj Position x / y` (free positions for objects and channels), `Obj Group` (objects move together) and `Background n` (a .png from config/stagedesk/magicsheets behind the objects, drawn as a real texture at full resolution and true colours, saved by name).
+- **Augment3d:** aiming and the drawing use the fixture's yaw, pitch and roll.
+- **Magic Sheet background:** the picture is a real texture (full resolution, true colours) under the objects.
+- **Frames:** every frame lays its tab out at its own size, like Eos, instead of a scaled copy.
+- **Groups:** a tap on a group (Group List, Direct Selects) brings back its recorded cells like `Group n Enter`.
+
+### Still not in Eos terms
+- Augment3d: no scenic models, MVR / GDTF, tethering or view modes (the Minecraft world is the scene).
+- Magic Sheet: no per-object pixel sizes; the web mirror still shows the background in coarse blocks.
+
+---
+
 Eos gap batch 5a (builds on batch 4): fans of references, times and delays; Patch Copy / Move with the show; Swap; universes; Stop All; Master Only and Global Effects faders; Rate override; Random Modifier; show control Level By Address and sunrise / sunset; CIA, About, encoder and Setup switches.
 
 ### New

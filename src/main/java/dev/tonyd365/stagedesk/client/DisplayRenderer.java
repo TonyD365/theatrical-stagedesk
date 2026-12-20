@@ -42,6 +42,10 @@ final class DisplayRenderer {
      * a tab can never draw over the tab bar, command line, softkeys or CIA. */
     private static double[] cr;
 
+    /** Frames: the drawing of a frame is mapped into its rectangle (x' = fox + x * fkx, s' = fos + s * fks); text shrinks with the smaller factor. */
+    private static boolean fOn;
+    private static double fkx = 1, fks = 1, fox, fos;
+
     /** A face in final coordinates (x without the monitor's offset, s already fitted), cut to the clip rectangle. */
     private static void face(double x0, double x1, double s0, double s1, double z, int rgb) {
         if (cr != null) {
@@ -53,7 +57,41 @@ final class DisplayRenderer {
                 return;
             }
         }
+        if (fOn) {
+            x0 = fox + x0 * fkx;
+            x1 = fox + x1 * fkx;
+            s0 = fos + s0 * fks;
+            s1 = fos + s1 * fks;
+        }
         p.face(u0 + x0, u0 + x1, s0, s1, z, rgb, FB);
+    }
+
+    /** A picture part (tu0..tu1, tv0..tv1) in final coordinates, cut to the clip rectangle (its texture cut with it); false: not drawn (web mirror). */
+    private static boolean picture(SheetImages.Tex t, double x0, double x1, double s0, double s1, float tu0, float tv0, float tu1, float tv1) {
+        if (cr != null) {
+            double w = x1 - x0, h = s1 - s0;
+            double nx0 = Math.max(x0, cr[0]), nx1 = Math.min(x1, cr[1]), ns0 = Math.max(s0, cr[2]), ns1 = Math.min(s1, cr[3]);
+            if (nx0 >= nx1 || ns0 >= ns1) {
+                return true;
+            }
+            float du = tu1 - tu0, dv = tv1 - tv0;
+            float a = (float) ((nx0 - x0) / w), b = (float) ((nx1 - x0) / w), c = (float) ((s1 - ns1) / h), d = (float) ((s1 - ns0) / h);
+            tu0 += du * a;
+            tu1 = tu0 - du * a + du * b;
+            tv0 += dv * c;
+            tv1 = tv0 - dv * c + dv * d;
+            x0 = nx0;
+            x1 = nx1;
+            s0 = ns0;
+            s1 = ns1;
+        }
+        if (fOn) {
+            x0 = fox + x0 * fkx;
+            x1 = fox + x1 * fkx;
+            s0 = fos + s0 * fks;
+            s1 = fos + s1 * fks;
+        }
+        return p.image(t.id(), u0 + x0, u0 + x1, s0, s1, Z - 0.0098, tu0, tv0, tu1, tv1, FB);
     }
 
     private static void rect(double x0, double x1, double s0, double s1, int rgb) {
@@ -94,6 +132,11 @@ final class DisplayRenderer {
             while (t.length() > 1 && x + PanelDraw.width(t, fs) > cr[1] + 0.01) {
                 t = t.substring(0, t.length() - 1);
             }
+        }
+        if (fOn) {
+            x = fox + x * fkx;
+            top = fos + top * fks;
+            fs *= Math.min(fkx, fks);
         }
         p.frontText(t, u0 + x, top, TZ, fs, argb);
     }
@@ -185,7 +228,67 @@ final class DisplayRenderer {
                     textC(l, x0, x1, kt - LK_ROW_H / 2 + 0.3, 0.7, 0xFFF0A030);
                 }
             }
-        } else switch (tab) {
+        } else {
+            frames(e, m, tab);
+        }
+        cr = null;
+        // tab bar, command line and (monitor 2) softkeys, fader status and CIA: one box tree, also hit-tested by DeskLayout.screen
+        curBe = be;
+        curM = m;
+        drawBox(e, Tabs.layoutChrome(Tabs.chrome(e, m)));
+        if (e.menuMon == m) {
+            tabMenu(e);
+        }
+        if (e.pickMon == m) {
+            typePicker(e);
+        }
+    }
+
+    /** The frames of the monitor: each draws its own tab at one scale into its part of the area (a frame tap focuses it). */
+    private static void frames(DeskEngine e, int m, int tab) {
+        Displays ds = e.displays;
+        int n = ds.frameCount(m);
+        double[] area = Tabs.area(m);
+        if (n == 1) {
+            content(e, m, tab);
+            return;
+        }
+        double w = area[1] - area[0], h = area[3] - area[2];
+        for (int f = 0; f < n; f++) {
+            double[] r = ds.frameRect(m, f);
+            double fx0 = area[0] + r[0] * w, fx1 = area[0] + r[1] * w, fs1 = area[3] - r[2] * h, fs0 = area[3] - r[3] * h;
+            // the frame's own drawing: the tab laid out at the frame's real size (rows and columns reflow, text stays normal),
+            // from the frame's top left; what does not fit is cut at the frame's edge
+            double fw = fx1 - fx0, fh = fs1 - fs0;
+            fkx = fks = 1;
+            fox = fx0 - area[0];
+            fos = fs1 - area[3];
+            fOn = true;
+            double[] keep = cr;
+            cr = new double[] {area[0], area[0] + fw, area[3] - fh, area[3]};
+            DeskLayout.viewport(new double[] {fw, fh, h});
+            try {
+                ds.peek(m, f, () -> content(e, m, ds.current(m)));
+            } finally {
+                DeskLayout.viewport(null);
+                fOn = false;
+                cr = keep;
+            }
+            // the frame's edge: gold for the one in focus
+            int edge = f == ds.fsel[m] ? 0xF0A030 : 0x3A3B3E;
+            rect(fx0, fx1, fs1 - 0.07, fs1, edge);
+            rect(fx0, fx1, fs0, fs0 + 0.07, edge);
+            rect(fx0, fx0 + 0.07, fs0, fs1, edge);
+            rect(fx1 - 0.07, fx1, fs0, fs1, edge);
+            String name = Displays.tabName(ds.frameTab(m, f));
+            textR(name, fx1 - 0.3, fs1 - 0.12, 0.4, f == ds.fsel[m] ? ORANGE : DIM);
+        }
+    }
+
+    /** What a tab shows in the area it is given. */
+    private static void content(DeskEngine e, int m, int tab) {
+        DeskBlockEntity be = curBe;
+        switch (tab) {
             case Displays.BROWSER, Displays.MLCTRL, Displays.COLOR, Displays.VKEY, Displays.PSD, Displays.FADERS, Displays.CUSTOMDS,
                     Displays.OUTPUT, Displays.ABOUT, Displays.VIEW3D, Displays.DIRECT -> tree(e, m, tab);
             case Displays.CHANNELS -> {
@@ -200,7 +303,10 @@ final class DisplayRenderer {
                 }
             }
             case Displays.PATCH -> {
-                if (e.patchByAddress) {
+                if (e.g5b.patchSub == 1) {
+                    list(e, m, "Patch: Augment3d", new String[] {"Chan", "Type", "X", "Y", "Z", "Yaw", "Pitch", "Roll"},
+                            new double[] {1, 6, 21, 25.5, 30, 34.5, 38.5, 42.5}, a3dRows(e));
+                } else if (e.patchByAddress) {
                     list(e, m, "Patch", new String[] {"Address", "Chan", "Type", "Label", "Output"},
                             new double[] {1, 4.4, TYPE_X0, TYPE_X1 + 0.5, 31}, patchAddrRows(e));
                 } else {
@@ -300,17 +406,6 @@ final class DisplayRenderer {
                 textC(Displays.def(tab).name() + " [Tab " + tab + "]", 0, 46, 16, 1.1, GREY);
                 textC("Not in this version yet", 0, 46, 14, 0.8, DIM);
             }
-        }
-        cr = null;
-        // tab bar, command line and (monitor 2) softkeys, fader status and CIA: one box tree, also hit-tested by DeskLayout.screen
-        curBe = be;
-        curM = m;
-        drawBox(e, Tabs.layoutChrome(Tabs.chrome(e, m)));
-        if (e.menuMon == m) {
-            tabMenu(e);
-        }
-        if (e.pickMon == m) {
-            typePicker(e);
         }
     }
 
@@ -599,6 +694,21 @@ final class DisplayRenderer {
     /** One channel tombstone. */
     /** Size factor of the tiles being drawn (the tab's zoom), 1 normal. */
     private static double ts = 1;
+
+    /** The tile of a cell of a multicell fixture: its number, its level and its colour. */
+    private static void cellTile(DeskEngine e, int ch, int cell, double x0, double x1, double s0, double s1) {
+        double z = ts;
+        var g = e.g5b;
+        boolean sel = g.cellSelected(ch, cell);
+        fl(0, x0, x1, s0, s1, sel ? 0xD8A020 : 0x50505C, 0x18181C);
+        rl(1, x0 + 0.08, x1 - 0.08, s1 - 0.62 * z, s1 - 0.08, 0x24242A);
+        textC((ch + 1) + "." + cell, x0, x1, s1 - 0.13 * z, 0.45 * z, sel ? 0xFFF0F0F0 : 0xFFA8A8B4);
+        int[] v = g.cellShow(ch, cell);
+        textC(v[0] >= 100 ? "FL" : Integer.toString(v[0]), x0, x1, s1 - 0.7 * z, 0.5 * z, v[0] > 0 ? 0xFFE8E8E8 : 0xFF6A6A74);
+        if (v[1] >= 0 && v[1] != 0) {
+            rect(x0 + 0.2, x1 - 0.2, s0 + 0.12, s0 + 0.12 + 0.2 * z, v[1] | 0xFF000000);
+        }
+    }
 
     private static void tile(DeskEngine e, int ch, double x0, double x1, double s0, double s1, boolean sel) {
         double z = ts;
@@ -1325,56 +1435,121 @@ final class DisplayRenderer {
             };
             text(l, 2, b.s1, 0.9, i == 0 ? TXT : GREY);
         });
-        // Augment3d: top view of the fixtures on the universe, around the desk, lit by their output
+        // Augment3d: the rig seen from a camera that orbits the stage; fixtures where the world (or the Patch Augment3d tab) puts them,
+        // their beams to the floor, players and Focus Points; staged pan and tilt in orange
         PAINTERS.put("view3d", (e, b) -> {
-            frame(b.x0, b.x1, b.s0, b.s1, 0x2A2B2E, 0x08090A);
-            double cx = 23, cs = (b.s0 + b.s1) / 2 - 1.1, sc = 0.9 * Math.min(1, (b.s1 - b.s0) / 19.8);
-            rect(cx - 6 * sc * 0.9, cx, cs - 0.4, cs + 0.4, 0x8E9BAD);
-            textC("desk", cx - 3, cx, cs - 0.6, 0.4, DIM);
-            int[] r = curBe.rig;
-            for (int i = 0; i + 2 < r.length; i += 3) {
-                double x = cx - r[i] * sc, s = cs + r[i + 1] * sc;
-                if (x < 1.5 || x > 44.5 || s < b.s0 + 0.4 || s > b.s1 - 0.4) {
-                    continue;
+            double[] vp = (double[]) b.data;
+            var g = e.g5b;
+            frame(vp[0], vp[1], vp[2], vp[3], 0x2A2B2E, 0x08090A);
+            double[] fc = g.focus();
+            // the floor: dots every two (or four) blocks, the desk at the middle
+            int gs = fc[3] > 24 ? 4 : 2;
+            for (double gx = Math.floor((fc[0] - fc[3] * 1.2) / gs) * gs; gx <= fc[0] + fc[3] * 1.2; gx += gs) {
+                for (double gz = Math.floor((fc[2] - fc[3] * 1.2) / gs) * gs; gz <= fc[2] + fc[3] * 1.2; gz += gs) {
+                    double[] q = g.project(gx, dev.tonyd365.stagedesk.desk.Gap5b.FLOOR, gz, vp, fc);
+                    if (q[0] > vp[0] + 0.2 && q[0] < vp[1] - 0.2 && q[1] > vp[2] + 0.2 && q[1] < vp[3] - 0.2) {
+                        rect(q[0] - 0.05, q[0] + 0.05, q[1] - 0.05, q[1] + 0.05, gx == 0 || gz == 0 ? 0x4A4D55 : 0x2E3036);
+                    }
                 }
-                int ch = r[i + 2];
-                float lv = ch < 0 ? 0 : e.output(ch) / 100F;
-                int c = ch >= 0 && e.fixture(ch).has(DeskEngine.RED)
-                        ? ((int) (e.paramLive(ch, DeskEngine.RED) * 2.55F * lv) << 16) | ((int) (e.paramLive(ch, DeskEngine.GREEN) * 2.55F * lv) << 8) | (int) (e.paramLive(ch, DeskEngine.BLUE) * 2.55F * lv)
-                        : ((int) (255 * lv) << 16) | ((int) (235 * lv) << 8) | (int) (190 * lv);
-                frame(x - 0.5, x + 0.5, s - 0.5, s + 0.5, 0x808080, c);
-                textC(ch < 0 ? "?" : Integer.toString(ch + 1), x - 1, x + 1, s - 0.6, 0.4, GREY);
             }
-            // players (the trackables) and Focus Points, drawn like the fixtures: the desk's frame, 1 block = sc
+            double[] dq = g.project(0, dev.tonyd365.stagedesk.desk.Gap5b.FLOOR, 0, vp, fc);
+            rect(dq[0] - 0.4, dq[0] + 0.4, dq[1] - 0.25, dq[1] + 0.25, 0x8E9BAD);
+            textC("desk", dq[0] - 2, dq[0] + 2, dq[1] - 0.3, 0.38, DIM);
+            // players (the trackables) and Focus Points
             var tr = e.tracking;
             for (var t : tr.trackables.values()) {
                 if (!t.online) {
                     continue;
                 }
-                double x = cx - (t.x - tr.deskX) * sc, s = cs + (t.z - tr.deskZ) * sc;
-                if (x < 1.5 || x > 44.5 || s < b.s0 + 0.4 || s > b.s1 - 0.4) {
-                    continue;
+                double[] q = g.project(t.x - tr.deskX, t.y - tr.deskY, t.z - tr.deskZ, vp, fc);
+                if (q[0] > vp[0] + 0.4 && q[0] < vp[1] - 0.4 && q[1] > vp[2] + 0.4 && q[1] < vp[3] - 0.4) {
+                    rect(q[0] - 0.3, q[0] + 0.3, q[1] - 0.3, q[1] + 0.3, 0xF0A030);
+                    textC(t.name, q[0] - 4, q[0] + 4, q[1] - 0.35, 0.36, ORANGE);
                 }
-                rect(x - 0.35, x + 0.35, s - 0.35, s + 0.35, 0xF0A030);
-                textC(t.name, x - 4, x + 4, s + 0.45, 0.38, ORANGE);
             }
             for (var en : tr.points.entrySet()) {
                 double[] tg = tr.target(en.getValue());
                 if (tg == null) {
                     continue;
                 }
-                double x = cx - (tg[0] - tr.deskX) * sc, s = cs + (tg[2] - tr.deskZ) * sc;
-                if (x < 1.5 || x > 44.5 || s < b.s0 + 0.4 || s > b.s1 - 0.4) {
+                double[] q = g.project(tg[0] - tr.deskX, tg[1] - tr.deskY, tg[2] - tr.deskZ, vp, fc);
+                if (q[0] > vp[0] + 0.8 && q[0] < vp[1] - 0.8 && q[1] > vp[2] + 0.8 && q[1] < vp[3] - 0.8) {
+                    rect(q[0] - 0.6, q[0] + 0.6, q[1] - 0.05, q[1] + 0.05, 0x60D060);
+                    rect(q[0] - 0.05, q[0] + 0.05, q[1] - 0.6, q[1] + 0.6, 0x60D060);
+                    textC("FP" + en.getKey(), q[0] - 2, q[0] + 2, q[1] - 0.7, 0.36, 0x60D060);
+                }
+            }
+            java.util.List<Integer> placed = g.placed();
+            if (placed.isEmpty()) {
+                textC("No fixtures on this universe", vp[0], vp[1], (vp[2] + vp[3]) / 2, 0.7, DIM);
+                return;
+            }
+            java.util.Set<Integer> sel = new java.util.HashSet<>();
+            for (int i : e.selection) {
+                sel.add(i);
+            }
+            // far to near, so the near ones are over the far ones
+            placed.sort((x, y) -> {
+                float[] a = g.pos(x), c = g.pos(y);
+                return Double.compare(g.project(c[0], c[1], c[2], vp, fc)[2], g.project(a[0], a[1], a[2], vp, fc)[2]);
+            });
+            int beams = 0;
+            for (int ch : placed) {
+                float[] p = g.pos(ch);
+                double[] q = g.project(p[0], p[1], p[2], vp, fc);
+                if (q[0] < vp[0] + 0.5 || q[0] > vp[1] - 0.5 || q[1] < vp[2] + 0.5 || q[1] > vp[3] - 0.5) {
                     continue;
                 }
-                rect(x - 0.6, x + 0.6, s - 0.05, s + 0.05, 0x60D060);
-                rect(x - 0.05, x + 0.05, s - 0.6, s + 0.6, 0x60D060);
-                textC("FP" + en.getKey(), x - 2, x + 2, s - 1.2, 0.38, 0x60D060);
-            }
-            if (r.length == 0) {
-                textC("No fixtures on this universe", 0, 46, b.s1 - 6, 0.7, DIM);
+                float lv = e.output(ch) / 100F;
+                var ft = e.fixture(ch);
+                int c = ft.has(DeskEngine.RED)
+                        ? ((int) (e.paramLive(ch, DeskEngine.RED) * 2.55F * lv) << 16) | ((int) (e.paramLive(ch, DeskEngine.GREEN) * 2.55F * lv) << 8) | (int) (e.paramLive(ch, DeskEngine.BLUE) * 2.55F * lv)
+                        : ((int) (255 * lv) << 16) | ((int) (235 * lv) << 8) | (int) (190 * lv);
+                float pan = ft.has(DeskEngine.PAN) ? e.paramLive(ch, DeskEngine.PAN) : 50, tilt = ft.has(DeskEngine.TILT) ? e.paramLive(ch, DeskEngine.TILT) : 50;
+                if ((lv > 0 || sel.contains(ch)) && beams < 150) {
+                    beams++;
+                    beam3d(g, vp, fc, ch, g.beam(ch, pan, tilt), sel.contains(ch) && lv == 0 ? 0x5A5A40 : (c >> 1) & 0x7F7F7F);
+                }
+                if (e.staging && (ft.has(DeskEngine.PAN) || ft.has(DeskEngine.TILT))) {
+                    // staged pan and tilt, previewed in orange
+                    int sp = e.stagedParam(ch, DeskEngine.PAN), st = e.stagedParam(ch, DeskEngine.TILT);
+                    if (sp != DeskEngine.STG_NONE || st != DeskEngine.STG_NONE) {
+                        beam3d(g, vp, fc, ch, g.beam(ch, sp != DeskEngine.STG_NONE ? sp : pan, st != DeskEngine.STG_NONE ? st : tilt), 0xF08030);
+                    }
+                }
+                if (p.length > 5 && (p[4] != 0 || p[5] != 0)) {
+                    // a leaning fixture: its up axis drawn as a short tick
+                    double[] u = dev.tonyd365.stagedesk.desk.Gap5b.bodyUp(p);
+                    double[] t = g.project(p[0] + u[0] * 0.8, p[1] + u[1] * 0.8, p[2] + u[2] * 0.8, vp, fc);
+                    for (int i = 1; i <= 3; i++) {
+                        rect(q[0] + (t[0] - q[0]) * i / 3 - 0.07, q[0] + (t[0] - q[0]) * i / 3 + 0.07, q[1] + (t[1] - q[1]) * i / 3 - 0.07, q[1] + (t[1] - q[1]) * i / 3 + 0.07, 0x60A0E0);
+                    }
+                }
+                frame(q[0] - 0.45, q[0] + 0.45, q[1] - 0.45, q[1] + 0.45, sel.contains(ch) ? 0xF0D060 : 0x808080, c == 0 ? 0x1A1A1C : c);
+                if (placed.size() <= 120 || sel.contains(ch)) {
+                    textC(Integer.toString(ch + 1), q[0] - 1, q[0] + 1, q[1] - 0.5, 0.36, sel.contains(ch) ? 0xFFF0D060 : GREY);
+                }
             }
         });
+    }
+
+    /** A beam of channel ch drawn as dots from the fixture to the floor (or four blocks out when it points up). */
+    private static void beam3d(dev.tonyd365.stagedesk.desk.Gap5b g, double[] vp, double[] fc, int ch, double[] dir, int color) {
+        float[] p = g.pos(ch);
+        double[] hit = g.floorHit(ch, dir);
+        double[] end = hit != null ? hit : new double[] {p[0] + dir[0] * 4, p[1] + dir[1] * 4, p[2] + dir[2] * 4};
+        double[] a = g.project(p[0], p[1], p[2], vp, fc), z = g.project(end[0], end[1], end[2], vp, fc);
+        double len = Math.hypot(z[0] - a[0], z[1] - a[1]);
+        int n = (int) Math.min(30, Math.max(2, len / 0.5));
+        for (int i = 1; i <= n; i++) {
+            double x = a[0] + (z[0] - a[0]) * i / n, s = a[1] + (z[1] - a[1]) * i / n;
+            if (x > vp[0] + 0.2 && x < vp[1] - 0.2 && s > vp[2] + 0.2 && s < vp[3] - 0.2) {
+                rect(x - 0.06, x + 0.06, s - 0.06, s + 0.06, color);
+            }
+        }
+        if (hit != null && z[0] > vp[0] + 0.4 && z[0] < vp[1] - 0.4 && z[1] > vp[2] + 0.4 && z[1] < vp[3] - 0.4) {
+            rect(z[0] - 0.2, z[0] + 0.2, z[1] - 0.12, z[1] + 0.12, color);
+        }
     }
 
     static {
@@ -1490,7 +1665,7 @@ final class DisplayRenderer {
             double top = CONTENT_S1 - 0.05;
             if (!e.tableView) {
                 ts = DeskLayout.scale(e, curM);
-                int cols = DeskLayout.cols(e, curM), first = DeskLayout.gridTop(e, curM) * cols, rows = DeskLayout.rowTops(e, curM).length - 1, n = e.flexiChans().length;
+                int cols = DeskLayout.cols(e, curM), first = DeskLayout.gridTop(e, curM) * cols, rows = DeskLayout.rowTops(e, curM).length - 1, n = e.g5b.tiles().length;
                 if (n > first + rows * cols || first > 0) {
                     // the count sits right of centre (the middle is Blind's target name)
                     text((first + 1) + "-" + Math.min(n, first + rows * cols) + " of " + n, 30, top, 0.55, DIM);
@@ -1573,6 +1748,10 @@ final class DisplayRenderer {
             if (d[1] == 1) {
                 rl(2, b.x0 - 0.16, b.x0 - 0.08, b.s0, b.s1, 0xC8C8D0); // a gap in the channel numbers: a vertical line before the tile
             }
+            if (d[0] >= 1000) {
+                cellTile(e, d[0] % 1000, d[0] / 1000, b.x0, b.x1, b.s0, b.s1);
+                return;
+            }
             boolean sel = false;
             for (int i : e.selection) {
                 sel |= i == d[0];
@@ -1587,17 +1766,57 @@ final class DisplayRenderer {
             frame(b.x0, b.x1, b.s0, b.s1, 0x6A6C72, 0x1E1F23);
             textC((String) b.data, b.x0, b.x1, b.s1 - 0.2, 0.6, TXT);
         });
+        PAINTERS.put("sheetBg", (e, b) -> {
+            // the picture of the sheet as a real texture (full size, true colours): the part in view; the web mirror gets blocks
+            Object[] d = (Object[]) b.data;
+            SheetImages.Tex tex = SheetImages.texture((String) d[0]);
+            if (tex != null) {
+                int top0 = (Integer) d[1], vis0 = (Integer) d[2], pan0 = (Integer) d[3], vcols0 = (Integer) d[4];
+                double cw0 = (Double) d[5], rh0 = (Double) d[6];
+                // the picture is as wide as the sheet's columns and keeps its proportions (a cell is 2.85 x 2.3 units)
+                double rowsAll = SHEET_COLS * (double) tex.h() / tex.w() * 2.85 / 2.3;
+                double c1 = Math.min(SHEET_COLS, pan0 + vcols0), r1 = Math.min(rowsAll, top0 + vis0);
+                if (c1 > pan0 && r1 > top0) {
+                    if (picture(tex, 1, 1 + (c1 - pan0) * cw0, SHEET_TOP - (r1 - top0) * rh0, SHEET_TOP,
+                            (float) (pan0 / (double) SHEET_COLS), (float) (top0 / rowsAll), (float) (c1 / SHEET_COLS), (float) (r1 / rowsAll))) {
+                        return;
+                    }
+                }
+            }
+            SheetImages.Img img = SheetImages.get((String) d[0]);
+            if (img == null) {
+                return;
+            }
+            int top = (Integer) d[1], vis = (Integer) d[2], pan = (Integer) d[3], vcols = (Integer) d[4];
+            double cw = (Double) d[5], rh = (Double) d[6], bw = cw / 4, bh = rh / 4;
+            int b0 = pan * 4, b1 = Math.min(img.w(), (pan + vcols) * 4), r0 = top * 4, r1 = Math.min(img.h(), (top + vis) * 4);
+            for (int r = r0; r < r1; r++) {
+                double t = SHEET_TOP - (r - r0) * bh;
+                for (int c = b0; c < b1; c++) {
+                    int px = img.rgb()[r * img.w() + c];
+                    if ((px >>> 24) < 40) {
+                        continue;
+                    }
+                    double x = 1 + (c - b0) * bw;
+                    rect(x, x + bw, t - bh, t, ((px >> 16 & 255) * 60 / 100) << 16 | ((px >> 8 & 255) * 60 / 100) << 8 | (px & 255) * 60 / 100);
+                }
+            }
+        });
         PAINTERS.put("sheetCell", (e, b) -> {
             int[] d = (int[]) b.data;
             int cell = d[0], ch = d[1], col = d[2], abs = cell / SHEET_COLS;
             double x = b.x0, t = b.s1;
             final double SHEET_W = b.x1 - b.x0, SHEET_ROW = b.s1 - b.s0; // the cell at the sheet's zoom
-            if (e.layoutEdit) {
+            int fl = d.length > 3 ? d[3] : 0; // 1: its object or channel is drawn elsewhere (free position), 2: the free one
+            if (e.layoutEdit && fl != 2) {
                 // edit grid: dotted cell corners, like the Eos magic sheet editor's grid
                 rect(x - 0.04, x + 0.04, t - 0.08, t, 0x3A3A3A);
                 if (col == SHEET_COLS - 1) {
                     rect(x + SHEET_W - 0.04, x + SHEET_W + 0.04, t - 0.08, t, 0x3A3A3A);
                 }
+            }
+            if (fl == 1) {
+                return;
             }
             String obj = e.msObj.get(cell);
             if (obj != null) {
@@ -1605,6 +1824,26 @@ final class DisplayRenderer {
                 String name = e.msName(obj);
                 if (obj.startsWith("TEXT ")) {
                     text(fit(name, 0.45, SHEET_W * 2), x + 0.2, t - SHEET_ROW / 2 - 0.1, 0.45, TXT);
+                } else if (DeskEngine.isDeco(obj)) {
+                    // a line or a box behind the objects of the sheet
+                    int[] sty = e.msStyle.get(cell);
+                    int cw = sty == null ? 1 : sty[0], chh = sty == null ? 1 : sty[1];
+                    int lc = sty != null && sty[4] > 0 ? DeskEngine.MS_COLORS[sty[4]] : 0x9AA0A8;
+                    if (e.msPick == cell) {
+                        lc = 0x4AA8FF;
+                    }
+                    double xr = x + cw * SHEET_W, yb = t - chh * SHEET_ROW, mid = (t + yb) / 2;
+                    if (obj.startsWith("BOX ")) {
+                        double ins = 0.1;
+                        rect(x + ins, xr - ins, t - ins - 0.07, t - ins, lc);
+                        rect(x + ins, xr - ins, yb + ins, yb + ins + 0.07, lc);
+                        rect(x + ins, x + ins + 0.07, yb + ins, t - ins, lc);
+                        rect(xr - ins - 0.07, xr - ins, yb + ins, t - ins, lc);
+                    } else if (cw >= chh) {
+                        rect(x + 0.1, xr - 0.1, mid - 0.06, mid + 0.06, lc);
+                    } else {
+                        rect(x + SHEET_W / 2 - 0.06, x + SHEET_W / 2 + 0.06, yb + 0.1, t - 0.1, col);
+                    }
                 } else {
                     int st = e.msState(obj);
                     String kind = obj.split(" ")[0];
@@ -2701,11 +2940,28 @@ final class DisplayRenderer {
         return r;
     }
 
+    /** The Patch Augment3d sub-tab: the place (blocks from the desk) and the orientation (degrees) of every channel; * marks values set by hand. */
+    private static List<String[]> a3dRows(DeskEngine e) {
+        List<String[]> r = new ArrayList<>();
+        var g = e.g5b;
+        for (int ch = 0; ch < DeskEngine.CHANNELS; ch++) {
+            float[] p = g.pos(ch);
+            String mark = g.ov[ch] != null ? "*" : "";
+            r.add(p == null ? new String[] {Integer.toString(ch + 1), e.fixture(ch).name(), "-", "-", "-", "-", "-", "-"}
+                    : new String[] {Integer.toString(ch + 1), e.fixture(ch).name(), num(p[0]) + mark, num(p[1]) + mark, num(p[2]) + mark, num(p[3]), num(p[4]), num(p[5])});
+        }
+        return r;
+    }
+
+    private static String num(float f) {
+        return Math.abs(f - Math.round(f)) < 0.05 ? Integer.toString(Math.round(f)) : String.format("%.1f", f);
+    }
+
     private static List<String[]> patchRows(DeskEngine e) {
         List<String[]> r = new ArrayList<>();
         byte[] all = e.dmxAll();
         for (int ch = 0; ch < DeskEngine.CHANNELS; ch++) {
-            int len = e.fixtureOwn(ch).slots().length;
+            int len = e.g5b.footprint(ch);
             String addr = e.patch[ch] == 0 ? "-" : (e.addrView == 1 ? Integer.toString(e.patch[ch])
                     : e.addrView == 2 ? Integer.toString(DeskEngine.addrOf(e.patch[ch])) : DeskEngine.addrStr(e.patch[ch]))
                     + (len > 1 ? "-" + DeskEngine.addrOf(e.patch[ch] + len - 1) : "");

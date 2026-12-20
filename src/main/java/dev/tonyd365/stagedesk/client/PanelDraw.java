@@ -211,6 +211,27 @@ public final class PanelDraw {
         quad(vc, pose.last().pose(), pose.last().normal(), light, r, g, b, 0, 0, -1, x1, y1, z, x1, y0, z, x0, y0, z, x0, y1, z);
     }
 
+    /** A picture (a registered texture) on a flat face looking at the operator, the part (tu0..tu1, tv0..tv1) of it. Not drawn for the
+     * web mirror: returns false then, and the caller draws something else. */
+    public boolean image(ResourceLocation tex, double u0, double u1, double h0, double h1, double depth, float tu0, float tv0, float tu1, float tv1, int light) {
+        if (rec != null) {
+            return false;
+        }
+        if (muted) {
+            return true;
+        }
+        float x0 = (float) ((16 - u1) / 16), x1 = (float) ((16 - u0) / 16);
+        float y0 = (float) (h0 / 16), y1 = (float) (h1 / 16), z = (float) (depth / 16);
+        VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(tex));
+        Matrix4f m = pose.last().pose();
+        Matrix3f n = pose.last().normal();
+        v(vc, m, n, light, 255, 255, 255, 0, 0, -1, x1, y1, z, tu0, tv0);
+        v(vc, m, n, light, 255, 255, 255, 0, 0, -1, x1, y0, z, tu0, tv1);
+        v(vc, m, n, light, 255, 255, 255, 0, 0, -1, x0, y0, z, tu1, tv1);
+        v(vc, m, n, light, 255, 255, 255, 0, 0, -1, x0, y1, z, tu1, tv0);
+        return true;
+    }
+
     /** Nothing is drawn while set: the desk and what its displays show are kept apart, each skipping the other. */
     static boolean muted;
 
