@@ -174,6 +174,18 @@ Cue 编号范围是 0.001 到 9999.999(`Cue 5.05`)。`Go`、`Stop/Back` 和 mast
 - **规模。** 512 个通道,80 个子推子(40 个实体推子,两页),多个带跟踪的 cue 列表。
 - **鼠标。** `Shift` + 右键点击显示器会打开屏幕视图,鼠标指针可自由移动,用于 Pan/Tilt 面板、颜色图和 ML 滑块。按 `Esc` 退出。
 
+## 第 4 批:暂存、Data、标签页设置、键盘快捷键、导入导出、盲编表
+
+- **暂存模式(Staging)** 在 Live 和 Blind 下都可用。暂存的非亮度参数以橙色显示,再按一次 `Stage` 提交。暂存时 `Stage` 键常亮;退出后缓冲区还有内容时闪烁。
+- **Data** 键(以及点击参数方块)可以隐藏/显示通道显示页里的参数和整个类别,设置随演出保存。盲编表里隐藏的参数不再占列。
+- **标签页设置(Tab Configuration)**:`Displays` 菜单里,播放状态、Cue 列表、表格、直选、推子、色彩、使用中等显示页各有一行 `<页面> Configuration`,提供该页自己的选项(如倒计时、Master、Cue 键、引用标签、使用中的列表)。
+- **电脑键盘**(网页镜像和游戏内):`F1` Live,`F2` Blind,`F3` Flexi,`F4` Format,`F5` Expand,`F6` Stage,`F7` ML Controls,`F9` Displays,其余按键用 `Ctrl+` / `Alt+` 加字母。`F8` 开关单字母热键。
+- **导入/导出**:文件浏览器的 `Export / Import` 把 CSV 灯位表、CSV Cue 列表和 USITT ASCII Cue 文件(`.asc`)写到 `config/stagedesk/exports`,并可读回 CSV 灯位表与 ASCII Cue。
+- **盲编表(Blind Spreadsheet)**(Blind 下按 `Format`):左边是目标(Cue、预设、调色板、子推),上面是通道及其参数。点击单元格选中,直接输入数值即时修改该目标。`Shift+Format` 只显示亮度。
+- **Cue 列表与子推的过滤器**:About 里的 `Chan Filter` / `Param Filter`(带选择点击设置,或按住 Filter 键选参数,再点一次清除),推子上显示 `C`、`F`。Cue 列表还有 `Exclude From Record`、`Grandmaster`、`Inhibitive Sub`、`Solo`。
+- **多部件与复合通道**(Patch):对已有灯位的通道再次设置地址,会自动增加 Part 2;`1 Part 2 At 5 Type <配置文件>` 给部件指定自己的灯具类型,例如部件 1 为调光器、部件 2 为 RGB 灯,整体是一个通道:亮度来自部件 1,颜色来自部件 2(Live 里编码轮和拾色器可用)。`1 Part 1 Thru 5` 选择部件;灯位表把部件显示为子行。
+- **标记(Mark)**:`1 Mark Cue 9 Enter` 指向不存在的 Cue 时会提示 `Create Mark Cue?`,再按 Enter 创建。`Cue 5 Mark High Priority` / `Low Priority` 标记高/低优先级标记 Cue(`mh` / `ml`,被使用后大写)。
+
 ## 与 Eos 的差别
 
 只有两点:

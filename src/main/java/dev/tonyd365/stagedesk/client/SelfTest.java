@@ -220,6 +220,7 @@ public final class SelfTest {
             EngineTests10.run();
             EngineTests11.run();
             EngineTests12.run();
+            EngineTests13.run();
             log(FAILS.isEmpty() ? "PASS" : "FAIL {}", FAILS);
             if (Boolean.getBoolean("stagedesk.docshots")) {
                 stage = 3;

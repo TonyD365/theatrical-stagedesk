@@ -211,7 +211,34 @@ function wire(p, c) {
 let typed = Promise.resolve();
 function typeSend(o) { typed = typed.then(() => post('/type', o)); }
 
+// Eos computer-keyboard shortcuts (the table comes from the mod: F1 Live, F2 Blind, Ctrl+D Data, Alt+C Color Palette ...);
+// F8 switches the plain-letter hotkeys, which are otherwise the words typed on the command line
+const SHORT = /*SHORTCUTS*/{};
+let hot = false;
+const SIGNS = { Semicolon: 'SEMICOLON', Quote: 'QUOTE', Backslash: 'BACKSLASH', Equal: 'EQUALS', Minus: 'MINUS', Slash: 'SLASH',
+  Comma: 'COMMA', Period: 'PERIOD', NumpadMultiply: 'ASTERISK', NumpadDecimal: 'PERIOD', Enter: 'ENTER', Escape: 'ESCAPE', Backspace: 'BACKSPACE',
+  Delete: 'DELETE', Tab: 'TAB', PageUp: 'PAGEUP', PageDown: 'PAGEDOWN', Home: 'HOME', ArrowUp: 'UP', ArrowDown: 'DOWN', ArrowLeft: 'LEFT', ArrowRight: 'RIGHT' };
+function keyName(ev) {
+  const c = ev.code || '';
+  if (/^Key[A-Z]$/.test(c)) return c.slice(3);
+  if (/^Digit[0-9]$/.test(c)) return c.slice(5);
+  if (/^F([1-9]|1[0-2])$/.test(c)) return c;
+  return SIGNS[c] || null;
+}
+function shortcut(ev) {
+  const nm = keyName(ev);
+  if (!nm || ev.metaKey) return false;
+  const combo = (ev.ctrlKey ? 'CONTROL+' : '') + (ev.altKey ? 'ALT+' : '') + (ev.shiftKey ? 'SHIFT+' : '') + nm;
+  if (combo === 'F8') { hot = !hot; document.getElementById('status').textContent = 'Hotkeys ' + (hot ? 'on' : 'off'); ev.preventDefault(); return true; }
+  const w = SHORT[combo];
+  if (!w || (w[0] === '!' && !hot)) return false;
+  typeSend({ w: w.replace(/^!/, '') });
+  ev.preventDefault();
+  return true;
+}
+
 addEventListener('keydown', ev => {
+  if (shortcut(ev)) return;
   if (!info.typing || ev.ctrlKey || ev.metaKey || ev.altKey) return;
   if (ev.key.length === 1) typeSend({ c: ev.key });
   else if (['Enter', 'Backspace', 'Escape', 'Delete', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(ev.key)) typeSend({ k: ev.key });

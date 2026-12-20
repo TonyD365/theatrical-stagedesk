@@ -580,7 +580,7 @@ public final class Tabs {
         tiles.s0 = CIA_S0;
         tiles.s1 = CIA_S1 - CIA_CAT_H;
         for (int i = 0; i < 4; i++) {
-            tiles.add(Box.at(0, 0, 0, 0).grow(1).noClip().paint("ciaTile", i).hit(i < ps.length ? new Hit("ciaparam", ps[i], null, 0) : new Hit("none", 0, null, 0)));
+            tiles.add(Box.at(0, 0, 0, 0).grow(1).noClip().paint("ciaTile", i).hit(i < ps.length ? new Hit(e.dataShown() ? "parhide" : "ciaparam", ps[i], null, 0) : new Hit("none", 0, null, 0)));
         }
         cia.add(tiles);
         double ew = (46 - CIA_ENC_X0) / 4;

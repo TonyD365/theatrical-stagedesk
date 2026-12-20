@@ -175,6 +175,18 @@ See [Patch](displays.md#patch-tab-12) for the columns, and [Getting started](get
 - **Size.** 512 channels, 80 submasters on 40 physical faders (two pages), several cue lists with tracking.
 - **Mouse.** `Shift` + right-click a monitor opens the screen view with a free pointer for the Pan/Tilt pad, the colour chart and the ML sliders. `Esc` leaves it.
 
+## Batch 4: Staging, Data, Tab Configuration, shortcuts, import / export, Blind Spreadsheet
+
+- **Staging Mode** works in Live and in Blind. Values staged in orange (non-intensity) are committed with `Stage` again. The `Stage` key is lit while staging and blinks while the buffer holds anything after you leave it.
+- **Data** (and a tap on a parameter tile) hides and shows parameters and whole categories in the Channels displays; the choice is kept with the show. In the Blind Spreadsheet, hidden parameters leave their columns.
+- **Tab Configuration**: the `Displays` menu has a `<Tab> Configuration` row for Playback Status, Cue List, Spreadsheet, Direct Selects, Faders, Color and In Use. Each offers that display's own options (for example Countdown, Master, Cue Keys, Reference Labels, which In Use list).
+- **Computer keyboard** (web mirror and in game): `F1` Live, `F2` Blind, `F3` Flexi, `F4` Format, `F5` Expand, `F6` Stage, `F7` ML Controls, `F9` Displays, `Ctrl+` / `Alt+` letters for the other keys. `F8` toggles single-letter hotkeys.
+- **Import / Export**: in the File browser, `Export / Import` writes a CSV patch, a CSV cue list and a USITT ASCII cue file (`.asc`) to `config/stagedesk/exports`, and reads the CSV patch and the ASCII cues back.
+- **Blind Spreadsheet** (`Format` in Blind): targets (cues, presets, palettes, subs) down the side, channels and their parameters across. Tap a cell to select it; typed values edit that target at once. `Shift+Format` shows intensity only.
+- **Cue list and sub filters**: About a cue list or a sub has `Chan Filter` and `Param Filter` rows (tap with a selection, or with Filter keys held, to set; tap again to clear). `C` and `F` show on the fader. Cue lists also have `Exclude From Record`, `Grandmaster`, `Inhibitive Sub` and `Solo`.
+- **Multipart and compound channels** (Patch): `9 At 540 Enter` on a patched channel adds part 2; `1 Part 2 At 5 Type <profile>` gives a part its own fixture type, so a dimmer in part 1 plus an RGB part 2 is one channel whose intensity comes from part 1 and color from part 2 (encoders and color picker work in Live). `1 Part 1 Thru 5` selects parts; the Patch table lists parts as sub-rows.
+- **Marks**: `1 Mark Cue 9 Enter` for a cue that does not exist asks `Create Mark Cue?`; Enter again makes it. `Cue 5 Mark High Priority` / `Low Priority` flag a mark cue (`mh` / `ml`, capital once used).
+
 ## Differences from Eos
 
 There are only two:

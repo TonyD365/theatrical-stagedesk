@@ -72,7 +72,7 @@ public class MonitorScreen extends Screen {
             CommandTyping.stop(); // the first Esc stops typing, the next leaves the view
             return true;
         }
-        return CommandTyping.keyPressed(key) || super.keyPressed(key, scan, mods);
+        return CommandTyping.keyPressed(key, mods) || super.keyPressed(key, scan, mods);
     }
 
     @Override

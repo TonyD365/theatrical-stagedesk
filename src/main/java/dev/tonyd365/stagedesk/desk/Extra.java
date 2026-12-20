@@ -15,6 +15,8 @@ final class Extra {
         k("REPLACE", "Replace\nWith", "Replace With: swaps values or references across a range. Beam Palette 1 Thru 5 Iris 50 Replace With 25; Cue 1 Thru 9 Chan 1 Thru 7 At CP 5 Replace With CP 3; Effect 1 Replace With Effect 2; Group 1 Thru 3 Chan 5 Replace With Chan 9.", "Effect 1 Replace With Effect 2 Enter");
         k("CLRFILT", "Clear\nFilters", "Clear Filters: with Filter held, takes every record filter off so all parameters record again.", "Filter Clear Filters");
         k("STAGECLR", "Clear\nStaging", "Clear Staging: Shift & Stage empties the Staging Mode buffer.", "Shift Stage");
+        k("MARKHI", "High\nPriority", "High Priority: flags a cue as a high priority mark cue; channels mark to those first (shown mh, Mh once a channel marks in it).", "Cue 5 Mark High Priority Enter");
+        k("MARKLO", "Low\nPriority", "Low Priority: flags a cue as a low priority mark cue, used last (shown ml, Ml).", "Cue 5 Mark Low Priority Enter");
         k("EARLIEST", "Earliest", "Earliest: Mark Earliest marks a channel in the cue after the last one that took its intensity to 0, so the lights move as early as they can.", "1 Mark Earliest Enter");
         k("EARLIESTM", "Earliest\nM", "Earliest M: marks in the earliest cue in the dark run that already carries a mark flag; with none it acts as Earliest.", "1 Mark Earliest M Enter");
         k("EMERGMARK", "Emergency\nMark", "Emergency Mark: with Earliest M and no mark flag, sets one (Setup Earliest) or leaves a broken mark (Latest).", "1 Mark Earliest M Emergency Mark Enter");

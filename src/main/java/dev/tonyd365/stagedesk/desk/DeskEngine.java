@@ -497,6 +497,8 @@ public final class DeskEngine {
         /** Eos {AutoMark Off} (the cue lets its moves happen live although AutoMark is on) and a broken mark (an Emergency Mark that
          * found no mark flag: shown "x"); per source channel the cue it marks in (-1 none) and the parameters it marks (bitOf, 0 all). */
         public boolean autoMarkOff, markBroken;
+        /** Priority of a mark cue: 0 normal, 1 high, 2 low. */
+        public int markPri;
         public final int[] markCue = newMinus(CHANNELS);
         public final int[] markMask = new int[CHANNELS];
         /** Move instructions: which levels / parameters this cue sets; the rest track from earlier cues. */
@@ -568,6 +570,7 @@ public final class DeskEngine {
             System.arraycopy(o.refs, 0, refs, 0, refs.length);
             autoMarkOff = o.autoMarkOff;
             markBroken = o.markBroken;
+            markPri = o.markPri;
             System.arraycopy(o.markCue, 0, markCue, 0, CHANNELS);
             System.arraycopy(o.markMask, 0, markMask, 0, CHANNELS);
         }
@@ -1031,6 +1034,8 @@ public final class DeskEngine {
     public int fxEdit = -1, fxStep;
     /** Eos gap batch 3: triggers, Effect Status, Setup, macros, Update dialog (see {@link Gap3}). */
     public final Gap3 g3 = new Gap3(this);
+    /** Eos gap batch 4: staging in Blind, parameter hiding, Tab Configuration, filters, Exclude flags, import / export (see {@link Gap4}). */
+    public final Gap4 g4 = new Gap4(this);
     private static final java.util.Set<String> FX_FIELDS = java.util.Set.of("CHAN", "STEPPAR", "STEPTIME", "INTIME", "DWELL", "DECAY", "ONSTATE",
         "OFFSTATE", "LEVELK", "INSBEFORE", "DEL");
     private static final java.util.Map<String, String> FX_TOOLS = java.util.Map.of("FORM", "FORM", "SCALE", "SCALE", "GAMMA", "GAMMA",
@@ -2115,7 +2120,7 @@ public final class DeskEngine {
             }
             case 4 -> {
                 r.add("Type: " + ft.name());
-                r.add(patch[ch] > 0 ? "Address: " + addrStr(patch[ch]) + " to " + addrStr(patch[ch] + ft.slots().length - 1) : "Unpatched");
+                r.add(patch[ch] > 0 ? "Address: " + addrStr(patch[ch]) + " to " + addrStr(patch[ch] + fixtureOwn(ch).slots().length - 1) : "Unpatched");
                 var parts = chParts.get(ch);
                 if (parts != null) {
                     parts.forEach((pn, v) -> r.add("Part " + pn + ": " + LIBRARY.get(v[0]).name() + (v[1] > 0 ? "  address " + addrStr(v[1]) : "  unpatched")));
@@ -2155,11 +2160,11 @@ public final class DeskEngine {
             case "LIVE" -> {
                 r.add("DMX output of channel " + (ch + 1) + (patch[ch] > 0 ? "" : " (unpatched)"));
                 byte[] d = dmxAll();
-                for (int i = 0; i < ft.slots().length && patch[ch] > 0 && patch[ch] + i <= d.length; i++) {
+                for (int i = 0; i < fixtureOwn(ch).slots().length && patch[ch] > 0 && patch[ch] + i <= d.length; i++) {
                     r.add(addrStr(patch[ch] + i) + "  " + Byte.toUnsignedInt(d[patch[ch] + i - 1]));
                 }
             }
-            case "ADDRESS" -> r.add(patch[ch] > 0 ? "Address " + addrStr(patch[ch]) + " to " + addrStr(patch[ch] + ft.slots().length - 1) : "Unpatched");
+            case "ADDRESS" -> r.add(patch[ch] > 0 ? "Address " + addrStr(patch[ch]) + " to " + addrStr(patch[ch] + fixtureOwn(ch).slots().length - 1) : "Unpatched");
             case "PARK" -> {
                 r.add(parked[ch] >= 0 ? "Intensity parked at " + parked[ch] + "%" : parkScale[ch] >= 0 ? "Intensity scaled to " + parkScale[ch] + "%" : "Intensity not parked");
                 for (int q = 0; q < NP; q++) {
@@ -2727,6 +2732,10 @@ public final class DeskEngine {
 
     /** Sets the selected channels' colour (RGB 0-100, scaled by the picker brightness). */
     public void setColor(double r, double g, double b) {
+        if (staging && !inStage) {
+            runStaged(() -> setColor(r, g, b));
+            return;
+        }
         cpPicked = new float[] {(float) r * cpBright / 100F, (float) g * cpBright / 100F, (float) b * cpBright / 100F};
         int n = 0;
         for (int ch : selection) {
@@ -2766,6 +2775,16 @@ public final class DeskEngine {
 
     private TreeMap<Integer, Cue> blindCuesFor(int l) {
         return lists.getOrDefault(l, new TreeMap<>());
+    }
+
+    String blindCueLabelOf(int key) {
+        int bk = blindKey;
+        blindKey = key;
+        try {
+            return blindCueLabel(key);
+        } finally {
+            blindKey = bk;
+        }
     }
 
     private String blindCueLabel(int key) {
@@ -3194,6 +3213,7 @@ public final class DeskEngine {
         } else {
             listProps.put(l, f);
         }
+        g4.refreshExcl();
         message = "Cue List " + l + ": " + (bit == L_ASSERT ? "Assert" : bit == L_WRAP ? "Wrap" : bit == L_BACKGROUND ? "Background" : "HTP")
                 + ((f & bit) != 0 ? " on" : " off");
     }
@@ -3278,7 +3298,7 @@ public final class DeskEngine {
             // common spellings
             String[][] alias = {{"record", "REC"}, {"delete", "DEL"}, {"clear", "CLR"}, {"channel", "CHAN"}, {"ch", "CHAN"}, {"@", "AT"},
                 {"+", "PLUS"}, {"-", "MINUS"}, {"/", "SLASH"}, {"*", "FULL"}, {"goto", "GOTOCUE"}, {"highlight", "HILITE"}, {"escape", "ESC"},
-                {"stop", "BACK"}, {"back", "BACK"}, {"enter", "ENTER"}, {"go", "GO"}};
+                {"stop", "BACK"}, {"back", "BACK"}, {"enter", "ENTER"}, {"go", "GO"}, {"stage", "STAGE"}, {"staging", "STAGE"}, {"filter", "FILTER"}};
             for (String[] a : alias) {
                 m.put(a[0], a[1]);
             }
@@ -3763,6 +3783,10 @@ public final class DeskEngine {
                 l.add("Phantom: " + (g3.phantom(n) ? "On" : "Off") + "   (Go does not change the selected cue)");
                 l.add("Background Priority: " + g3.bgPriority(n));
                 l.add("OOS Sync: " + (listProp(n, Gap3.L_OOS) ? "On" : "Off") + "   Executes: " + g3.listExec.getOrDefault(n, List.of()));
+                for (int xi = 0; xi < Gap4.X_BITS.length; xi++) {
+                    l.add(Gap4.X_NAMES[xi] + ": " + (listProp(n, Gap4.X_BITS[xi]) ? "On" : "Off"));
+                }
+                l.add(g4.filterText(false, n) + "   (tap: the selection / the Filter keys, again to clear)");
                 l.add("Tap a property to change it.");
             }
             case "CUE" -> {
@@ -3797,6 +3821,7 @@ public final class DeskEngine {
                 l.add("Kind: " + SUB_KINDS[subFxMode[s]] + "    Master: " + (subInhibit[s] ? "Inhibitive" : "Additive") + "    "
                         + (subLtp[s] ? "LTP" : "HTP") + "    Priority " + subPriority(s) + (subExcl[s] ? "    Exclusive" : "")
                         + (subNoRec[s] ? "    Exclude From Record" : "") + (subNoGM[s] ? "    Exclude From Grandmaster" : ""));
+                l.add(g4.filterText(true, s) + "   (tap: the selection / the Filter keys, again to clear)");
                 l.add("Bump: " + SUB_BTN[Math.max(0, Math.min(SUB_BTN.length - 1, subBumpMode[s]))]
                         + (subTimed(s) ? "    Up " + subUp[s] / 10F + "  Dwell " + (subDwell[s] < 0 ? "Hold" : subDwell[s] / 10F) + "  Down " + subDown[s] / 10F : ""));
             }
@@ -4209,6 +4234,11 @@ public final class DeskEngine {
             case "lock" -> displays.locked[m] = !displays.locked[m];
             case "newtabs" -> displays.newTabsMon = displays.newTabsMon == m ? -1 : m;
             case "zoomin", "zoomout" -> {
+                if (tab == Displays.SHEET && g4.sheetLocked()) {
+                    message = "The Magic Sheet is locked";
+                    keepOpen = true;
+                    break;
+                }
                 int key = m * 1000 + tab, z = displays.zoom.getOrDefault(key, 0) + (k.equals("zoomin") ? 1 : -1);
                 displays.zoom.put(key, Math.max(-2, Math.min(2, z)));
                 keepOpen = true;
@@ -4242,7 +4272,12 @@ public final class DeskEngine {
                 setLiveBits(LIVE_EOS_DEFAULT);
                 keepOpen = true;
             }
-            default -> { }
+            default -> {
+                if (k.startsWith("cfg:")) {
+                    g4.cfgPick(k);
+                    keepOpen = true;
+                }
+            }
         }
         if (!keepOpen) {
             menuMon = -1;
@@ -6497,18 +6532,18 @@ public final class DeskEngine {
         // S2: an Exclusive sub that is up holds its channels: no other sub counts there
         boolean excl = false;
         for (int s = 0; s < SUBS && !excl; s++) {
-            excl = subExcl[s] && subFxMode[s] == 0 && !subInhibit[s] && subContent[s][ch] != 0 && subEff(s) > 0;
+            excl = subExcl[s] && subFxMode[s] == 0 && !subInhibit[s] && subContent[s][ch] != 0 && subEff(s) > 0 && g4.subOk(s, ch, INT);
         }
         // LTP subs: the highest priority (the later fader on a tie) beats HTP subs of a lower priority
         int ltp = -1;
         for (int s = 0; s < SUBS; s++) {
-            if (subLtp[s] && subFxMode[s] == 0 && !subInhibit[s] && subContent[s][ch] != 0 && subEff(s) > 0 && (!excl || subExcl[s])
+            if (subLtp[s] && subFxMode[s] == 0 && !subInhibit[s] && subContent[s][ch] != 0 && subEff(s) > 0 && g4.subOk(s, ch, INT) && (!excl || subExcl[s])
                     && (ltp < 0 || subPriority(s) >= subPriority(ltp))) {
                 ltp = s;
             }
         }
         for (int s = 0; s < SUBS; s++) {
-            if (subInhibit[s] || subFxMode[s] != 0 || excl && !subExcl[s] || subLtp[s] && s != ltp) {
+            if (subInhibit[s] || subFxMode[s] != 0 || excl && !subExcl[s] || subLtp[s] && s != ltp || !g4.subOk(s, ch, INT)) {
                 continue;
             }
             if (ltp >= 0 && !subLtp[s] && subPriority(s) < subPriority(ltp)) {
@@ -6554,6 +6589,9 @@ public final class DeskEngine {
                 inSolo |= subContent[s][ch] != 0;
             }
         }
+        if (solo && !inSolo && g4.listExcl(ch, Gap4.L_XSOLO)) {
+            solo = false; // Exclude From Solo: the list's content ignores a soloed sub
+        }
         float v = solo && !inSolo ? 0 : Math.max(Math.max(base(ch), sub(ch)), chanFlash[ch] ? 100 : chanFader[ch]);
         if (shielded(ch) && !(solo && !inSolo)) {
             // Eos p.677: a shielded sub's channels answer only to that sub and Park, not to cues or manual control
@@ -6569,7 +6607,7 @@ public final class DeskEngine {
             v = Math.min(100, v * parkScale[ch] / 100F);
         }
         for (int s = 0; s < SUBS; s++) {
-            if (subInhibit[s] && subContent[s][ch] != 0) {
+            if (subInhibit[s] && subContent[s][ch] != 0 && !g4.listExcl(ch, Gap4.L_XINH)) {
                 v = Math.min(v, subContent[s][ch] * subEff(s) / 100F);
             }
         }
@@ -6668,7 +6706,7 @@ public final class DeskEngine {
         int best = 0, val = -1;
         for (int s = 0; s < SUBS; s++) {
             int f = subEff(s);
-            if (f > best && sp(s)[ch * NP + q] >= 0) {
+            if (f > best && sp(s)[ch * NP + q] >= 0 && g4.subOk(s, ch, q)) {
                 best = f;
                 val = sp(s)[ch * NP + q];
             }
@@ -6688,8 +6726,45 @@ public final class DeskEngine {
         return fx.active() ? fx.apply(ch, q, paramOut(ch, q)) : paramOut(ch, q);
     }
 
-    public FixtureType fixture(int ch) {
+    /** The channel's own (part 1) fixture type: its footprint at {@code patch[ch]}. */
+    public FixtureType fixtureOwn(int ch) {
         return LIBRARY.get(Math.max(0, Math.min(LIBRARY.size() - 1, type[ch])));
+    }
+
+    /**
+     * The fixture type the desk works with: a compound channel (Eos p.417, "1 Part 2 At 5 Type scroller") has every parameter of all its
+     * parts, so the encoders and the color picker work on a channel whose intensity is part 1 and whose color is part 2. Without parts
+     * it is the channel's own type.
+     */
+    public FixtureType fixture(int ch) {
+        FixtureType own = fixtureOwn(ch);
+        var ps = chParts.get(ch);
+        if (ps == null || ps.isEmpty()) {
+            return own;
+        }
+        List<Integer> extra = new ArrayList<>();
+        for (int[] v : ps.values()) {
+            FixtureType pt = LIBRARY.get(Math.max(0, Math.min(LIBRARY.size() - 1, v[0])));
+            for (int sk : pt.slots()) {
+                if (sk != SPARE && !own.has(paramOf(sk)) && !extra.contains(sk) && !isPushrod(sk)) {
+                    boolean dup = false;
+                    for (int x : extra) {
+                        dup |= paramOf(x) == paramOf(sk);
+                    }
+                    if (!dup) {
+                        extra.add(sk);
+                    }
+                }
+            }
+        }
+        if (extra.isEmpty()) {
+            return own;
+        }
+        int[] sl = Arrays.copyOf(own.slots(), own.slots().length + extra.size());
+        for (int i = 0; i < extra.size(); i++) {
+            sl[own.slots().length + i] = extra.get(i);
+        }
+        return new FixtureType(own.name(), own.fixtureId(), sl, own.maker(), own.model(), own.mode(), own.ranges(), own.gobos(), own.aliases());
     }
 
     /** Whether channel {@code ch}'s DMX footprint shares an address with another patched channel. */
@@ -6701,10 +6776,10 @@ public final class DeskEngine {
         if (patch[ch] < 1) {
             return new int[0];
         }
-        int a0 = patch[ch], a1 = a0 + fixture(ch).slots().length;
+        int a0 = patch[ch], a1 = a0 + fixtureOwn(ch).slots().length;
         List<Integer> r = new ArrayList<>();
         for (int i = 0; i < CHANNELS; i++) {
-            if (i != ch && patch[i] >= 1 && patch[i] < a1 && patch[i] + fixture(i).slots().length > a0) {
+            if (i != ch && patch[i] >= 1 && patch[i] < a1 && patch[i] + fixtureOwn(i).slots().length > a0) {
                 r.add(i);
             }
         }
@@ -6745,7 +6820,7 @@ public final class DeskEngine {
                 continue;
             }
             float inten = Math.min(100F, output(ch) * proportion[ch] / 100F);
-            float lvl = blackout && !gmExempt[ch] ? 0 : curveOut(curve[ch], inten) * (gmExempt[ch] || subGmExempt(ch) ? 100 : grandMaster) / 100F;
+            float lvl = blackout && !gmExempt[ch] ? 0 : curveOut(curve[ch], inten) * (gmExempt[ch] || subGmExempt(ch) || g4.listExcl(ch, Gap4.L_XGM) ? 100 : grandMaster) / 100F;
             if (!ft.has(STROBE) && !strobeOpen(ch)) {
                 lvl = 0; // no shutter channel on the fixture: the strobe chops its intensity
             }
@@ -6823,7 +6898,7 @@ public final class DeskEngine {
     public byte[] dmxAll() {
         byte[] out = new byte[UNIVERSES * 512];
         for (int ch = 0; ch < CHANNELS; ch++) {
-            writeSlots(out, ch, fixture(ch), patch[ch]);
+            writeSlots(out, ch, fixtureOwn(ch), patch[ch]);
         }
         chParts.forEach((ch, ps) -> ps.values().forEach(v -> writeSlots(out, ch, LIBRARY.get(v[0]), v[1])));
         // {Address} n At level in Live: the address itself, until the command line moves on
@@ -6948,6 +7023,10 @@ public final class DeskEngine {
 
     /** Sets one parameter of the selected channels (ML Controls). */
     public void setParam(int q, int v) {
+        if (staging && !inStage) {
+            runStaged(() -> setParam(q, v));
+            return;
+        }
         if (blind) {
             for (int ch : selection) {
                 if (q == INT || hasParam(ch, q)) {
@@ -7245,6 +7324,11 @@ public final class DeskEngine {
     }
 
     public void encoder(int i, int delta) {
+        if (staging && !inStage) {
+            int d0 = delta;
+            runStaged(() -> encoder(i, d0));
+            return;
+        }
         if (encFine) {
             delta = Integer.signum(delta);
         }
@@ -7378,7 +7462,7 @@ public final class DeskEngine {
                 for (int i = 0; i < n; i++) {
                     int s = up[i];
                     int f = subEff(s);
-                    if (f > best && sp(s)[ch * NP + q] >= 0) {
+                    if (f > best && sp(s)[ch * NP + q] >= 0 && g4.subOk(s, ch, q)) {
                         best = f;
                         val = sp(s)[ch * NP + q];
                     }
@@ -7406,7 +7490,7 @@ public final class DeskEngine {
         byte[] out = dmxAll();
         boolean[] moving = new boolean[UNIVERSES * 512];
         for (int ch = 0; ch < CHANNELS; ch++) {
-            int[] slots = fixture(ch).slots();
+            int[] slots = fixtureOwn(ch).slots();
             for (int k = 0; k < slots.length; k++) {
                 int a = patch[ch] + k - 1;
                 if (patch[ch] >= 1 && a < moving.length && (slots[k] == PAN || slots[k] == TILT)) {
@@ -8976,7 +9060,7 @@ public final class DeskEngine {
 
     /** Presses one key of the command keypad, the screens' softkeys or the playback. */
     public void key(String k) {
-        if (staging && !inStage && labelTarget.isEmpty() && !blind) {
+        if (staging && !inStage && labelTarget.isEmpty()) {
             stagedKey(k);
         } else {
             key0(k);
@@ -9017,11 +9101,12 @@ public final class DeskEngine {
                 case "AT" -> "LASTCHANS";
                 case "TAB" -> "CLEARTABS";
                 case "STAGE" -> "STAGECLR";
+                case "FORMAT" -> blind && format ? "SHEETINT" : "FORMAT"; // Eos: [Shift] & [Format] in the Blind Spreadsheet: intensity only
                 case "FLEXI" -> "FLEXIALL";
                 default -> k;
             };
         }
-        if (g3.key(k) || gap2Key(k)) {
+        if (g3.key(k) || g4.key(k) || gap2Key(k)) {
             return;
         }
         if (tempLoad >= 0) {
@@ -10640,7 +10725,7 @@ public final class DeskEngine {
                     int nx = a;
                     for (int ch : pc) {
                         patch[ch] = nx;
-                        nx += fixture(ch).slots().length;
+                        nx += fixtureOwn(ch).slots().length;
                     }
                     int cl = 0;
                     for (int ch : pc) {
@@ -11728,7 +11813,12 @@ public final class DeskEngine {
                 message = "Part type " + LIBRARY.get(ptype).full();
                 return;
             }
-            if (at < 0 || at == t.size() - 1) {
+            if (at < 0) {
+                // Eos p.417: [1] [Part] [1] [Thru] [5] selects those parts for editing (delete or a new address); nothing changes yet
+                message = "Selected Chan " + channelRange(sel) + " Part " + p0 + (p1 > p0 ? " Thru " + p1 : "");
+                return;
+            }
+            if (at == t.size() - 1) {
                 for (int ch : sel) {
                     var m = chParts.get(ch);
                     if (m != null) {
@@ -11958,7 +12048,7 @@ public final class DeskEngine {
                 }
                 int need = 0;
                 for (int c : chans) {
-                    need += fixture(c).slots().length;
+                    need += fixtureOwn(c).slots().length;
                 }
                 addr = nextFreeAddress(need, chans, uni);
                 if (addr < 0) {
@@ -12001,7 +12091,7 @@ public final class DeskEngine {
                     throw new IllegalArgumentException("past the last universe");
                 }
                 patch[chans[i]] = next;
-                next += pOff > 0 ? pOff : fixture(chans[i]).slots().length;
+                next += pOff > 0 ? pOff : fixtureOwn(chans[i]).slots().length;
             }
             for (int c : chans) {
                 cleared += clearOverlaps(c);
@@ -13846,11 +13936,19 @@ public final class DeskEngine {
                     i += 2;
                 }
                 case "MARK" -> {
-                    c.mark = !c.mark;
+                    boolean pri = i + 1 < t.size() && (t.get(i + 1).equals("MARKHI") || t.get(i + 1).equals("MARKLO"));
+                    if (!pri) {
+                        c.mark = !c.mark;
+                        c.markPri = 0; // a plain Mark toggle takes the priority with it
+                    }
                     i++;
                 }
                 case "AUTOMARKOFF" -> {
                     c.autoMarkOff = !c.autoMarkOff;
+                    i++;
+                }
+                case "MARKHI", "MARKLO" -> {
+                    g4.setMarkPriority(c, t.get(i).equals("MARKHI") ? 1 : 2);
                     i++;
                 }
                 case "PREHEAT" -> {
@@ -14032,6 +14130,9 @@ public final class DeskEngine {
                     progAssert[ch] = false;
                 }
                 if (progMark[ch]) {
+                    if (progMarkTo[ch] >= 0) {
+                        g4.createMarkCue(cues, progMarkTo[ch]); // a mark to a cue that is not there yet makes it
+                    }
                     applyMark(cues, key, c, ch, progMarkMask[ch], progMarkTo[ch], progMarkEmg[ch]);
                     progMark[ch] = false;
                     progMarkMask[ch] = 0;
@@ -14057,6 +14158,9 @@ public final class DeskEngine {
             }
             if (update && (ufl == 1)) {
                 continue; // Ref Only: the cue itself is not changed
+            }
+            if (g4.recExcluded(ch)) {
+                continue; // Exclude From Record: output of such a cue list is not recorded into another target
             }
             int lvl = zeroOnly ? 0 : Math.round(manualOnly ? base(ch) : Math.max(base(ch), subRecordLevel(ch)));
             int trackedIn = prev == null ? 0 : trackedLevel(cues, prev, ch);
@@ -14750,6 +14854,7 @@ public final class DeskEngine {
         tag.putInt("updateMode", updateMode);
         tag.putIntArray("recDef", new int[] {autoPlayback ? 1 : 0, recFxInPresets ? 1 : 0, breakNested ? 1 : 0, updateLastRef ? 1 : 0, intCueOnly ? 1 : 0});
         g3.save(tag);
+        g4.save(tag);
         tag.putInt("recFilter", recFilter);
         tag.putBoolean("emgEarliest", emergencyEarliest);
         tag.putInt("psdFormat", psdFormat);
@@ -14965,6 +15070,9 @@ public final class DeskEngine {
                 c.putByteArray("markCh", bits(q.markCh));
                 if (q.autoMarkOff) {
                     c.putBoolean("amOff", true);
+                }
+                if (q.markPri != 0) {
+                    c.putInt("mPri", q.markPri);
                 }
                 if (q.markBroken) {
                     c.putBoolean("mBroken", true);
@@ -15353,6 +15461,7 @@ public final class DeskEngine {
         popupMagic = tag.getInt("popupMagic");
         g3.load(tag);
         g3.loaded();
+        g4.load(tag);
         int[] st = tag.getIntArray("setupTimes");
         if (st.length == 4) {
             cueTime = st[0];
@@ -15660,6 +15769,7 @@ public final class DeskEngine {
                         unbits(c.getByteArray("markCh"), cue.markCh);
                         cue.autoMarkOff = c.getBoolean("amOff");
                         cue.markBroken = c.getBoolean("mBroken");
+                        cue.markPri = c.getInt("mPri");
                         getSparse(c, "markCue", cue.markCue, -1);
                         getSparse(c, "markMask", cue.markMask, 0);
                         cue.scene = c.getString("scene");
@@ -16009,7 +16119,7 @@ public final class DeskEngine {
         boolean[] used = new boolean[UNIVERSES * 512 + 1];
         for (int c = 0; c < CHANNELS; c++) {
             if (patch[c] > 0 && !contains(moving, c)) {
-                for (int i = 0; i < fixture(c).slots().length && patch[c] + i < used.length; i++) {
+                for (int i = 0; i < fixtureOwn(c).slots().length && patch[c] + i < used.length; i++) {
                     used[patch[c] + i] = true;
                 }
             }
@@ -16044,7 +16154,7 @@ public final class DeskEngine {
             return pa[0];
         }
         for (int c = 0; c < CHANNELS; c++) {
-            if (patch[c] > 0 && a >= patch[c] && a < patch[c] + fixture(c).slots().length) {
+            if (patch[c] > 0 && a >= patch[c] && a < patch[c] + fixtureOwn(c).slots().length) {
                 return c;
             }
         }
@@ -16520,10 +16630,6 @@ public final class DeskEngine {
                 return true;
             }
             case "STAGE" -> {
-                if (blind) {
-                    message = "Staging Mode works in Live in this version";
-                    return true;
-                }
                 staging = !staging;
                 tokens.clear();
                 message = staging ? "Staging Mode: changes show in orange, [Copy To] [Enter] commits" + (stagedCount() > 0 ? " (buffer: " + stagedCount() + " ch)" : "")
@@ -16672,11 +16778,13 @@ public final class DeskEngine {
                     continue;
                 }
                 n++;
+                if (blind) {
+                    stagedToBlind(ch);
+                    continue;
+                }
                 if (stgI[ch] != STG_NONE) {
                     prog[ch] = stgI[ch];
-                    for (int j = 0; j < 1; j++) {
-                        progRef[ch][0] = stgRef[ch][0] == STG_NONE ? -1 : stgRef[ch][0];
-                    }
+                    progRef[ch][0] = stgRef[ch][0] == STG_NONE ? -1 : stgRef[ch][0];
                 }
                 for (int q = 0; q < NP; q++) {
                     if (stgP[ch][q] != STG_NONE) {
@@ -16686,12 +16794,42 @@ public final class DeskEngine {
                 }
             }
             clearStaging();
-            message = "Staging Mode: " + n + " ch committed to Live (manual)";
+            message = "Staging Mode: " + n + " ch committed to " + (blind ? "Blind" : "Live (manual)");
             return;
         }
         if (k.equals("ENTER") && tokens.stream().anyMatch(x -> x.equals("REC") || x.equals("RECONLY") || x.equals("UPDATE") || x.equals("DEL"))) {
             tokens.clear();
             message = "Error: not in Staging Mode, press Stage first";
+            return;
+        }
+        runStaged(() -> key0(k));
+    }
+
+    /** Puts a staged channel into the Blind target. */
+    private void stagedToBlind(int ch) {
+        try {
+            if (stgI[ch] != STG_NONE) {
+                blindSet(ch, INT, stgI[ch] < 0 ? -1 : stgI[ch]);
+            }
+            for (int q = 0; q < NP; q++) {
+                if (stgP[ch][q] != STG_NONE) {
+                    blindSet(ch, q, stgP[ch][q]);
+                }
+            }
+        } catch (IllegalArgumentException x) {
+            message = "Error: " + x.getMessage();
+        }
+    }
+
+    /** Runs an edit with the staged values laid over the manual ones (Live) or over the Blind target; what it changed goes
+     * back into the buffer while the real data stays as it was. */
+    private void runStaged(Runnable action) {
+        if (inStage) {
+            action.run();
+            return;
+        }
+        if (blind) {
+            runStagedBlind(action);
             return;
         }
         int[] rp = prog.clone();
@@ -16713,7 +16851,7 @@ public final class DeskEngine {
         }
         inStage = true;
         try {
-            key0(k);
+            action.run();
         } finally {
             inStage = false;
             for (int ch = 0; ch < CHANNELS; ch++) {
@@ -16727,6 +16865,38 @@ public final class DeskEngine {
                 System.arraycopy(rpp[ch], 0, progP[ch], 0, NP);
                 System.arraycopy(rr[ch], 0, progRef[ch], 0, NP + 1);
             }
+        }
+    }
+
+    /** Staging in Blind: the target's data is copied, the buffer laid over it, the edit run, then the differences go into the
+     * buffer and the target goes back to what it was. */
+    private void runStagedBlind(Runnable action) {
+        g4.blindSnapshot();
+        for (int ch = 0; ch < CHANNELS; ch++) {
+            if (stagedAny(ch)) {
+                stagedToBlind(ch);
+            }
+        }
+        int[] before = g4.blindRaw();
+        inStage = true;
+        try {
+            action.run();
+        } finally {
+            inStage = false;
+            int[] after = g4.blindRaw();
+            for (int ch = 0; ch < CHANNELS; ch++) {
+                for (int sl = 0; sl <= NP; sl++) {
+                    int i = ch * (NP + 1) + sl;
+                    if (before[i] != after[i]) {
+                        if (sl == 0) {
+                            stgI[ch] = after[i];
+                        } else {
+                            stgP[ch][sl - 1] = after[i];
+                        }
+                    }
+                }
+            }
+            g4.blindRestore();
         }
     }
 
@@ -16782,6 +16952,8 @@ public final class DeskEngine {
         c.markCue[ch] = -1;
         if (to >= 0) {
             c.markCue[ch] = to;
+        } else if (to == -1) {
+            c.markCue[ch] = g4.pickMark(cs, src, ch); // priority marks: high, then normal, then low
         } else if (to == MK_EARLIEST || to == MK_EARLIEST_M) {
             int r = earliestMark(cs, src, ch, to == MK_EARLIEST_M, emg);
             if (r <= -10) {
@@ -16834,6 +17006,9 @@ public final class DeskEngine {
         if (sel.length == 0) {
             throw new IllegalArgumentException("no channels selected");
         }
+        if (to >= 0 && g4.markNeedsCue(blind ? blindCues() : cues, to)) {
+            return true; // Eos: "Create Mark Cue?" and a second [Enter]
+        }
         if (blind) {
             if (!blindKind.equals("CUE")) {
                 throw new IllegalArgumentException("Mark works on a cue in Blind");
@@ -16841,6 +17016,9 @@ public final class DeskEngine {
             Cue c = blindCues().get(blindKey);
             if (c == null) {
                 throw new IllegalArgumentException("no cue in Blind");
+            }
+            if (to >= 0) {
+                g4.createMarkCue(blindCues(), to);
             }
             for (int ch : sel) {
                 applyMark(blindCues(), blindKey, c, ch, mask, to, emg);

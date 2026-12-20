@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+Eos gap batch 4 (builds on batch 3): Staging in Blind, Data and tile hiding, Tab Configuration, Eos keyboard shortcuts, CSV / ASCII import and export, Blind Spreadsheet, cue list filters and Exclude flags, Create Mark Cue and priority marks.
+
+### New
+- **Staging Mode** in Blind too, staged parameters in orange, `Stage` key LED (lit / blinking).
+- **Data** key and parameter tiles hide parameters and categories; kept with the show.
+- **Tab Configuration** menus for Playback Status, Cue List, Spreadsheet, Direct Selects, Faders, Color and In Use.
+- **Computer keyboard shortcuts** (F-keys, Ctrl / Alt letters, F8 hotkeys) in the web mirror and in game.
+- **Import / Export** in the File browser: CSV patch, CSV cues, USITT ASCII cues (export and import).
+- **Blind Spreadsheet**: targets down, channels and parameters across, immediate edits, `Shift+Format` for intensity only.
+- **Cue list / sub Chan Filter and Param Filter**, cue list **Exclude From Record / Grandmaster / Inhibitive Sub / Solo**.
+- **Compound channels:** a part's own fixture type adds its parameters to the channel (dimmer + RGB part works as one channel); `Part 1 Thru 5` selects parts.
+- **Create Mark Cue?** prompt and **High / Low Priority** mark cues (`mh`, `ml`).
+
+### Not done in batch 4
+- Frames layout with Lock Frame, Magic Sheet layout tools, Multicell fixtures (large; left for a later batch).
+
+---
+
 Eos gap batch 3 (builds on batch 2): Cue and Submaster Triggers, Effect Status overrides, Setup timing items, macro properties, Update dialog, Phantom lists.
 
 ### New

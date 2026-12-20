@@ -876,6 +876,7 @@ public class DeskBlock extends BaseEntityBlock {
             case "encbtn" -> e.encButton(h.index() / 8, h.index() % 8);
             case "ciaparam" -> e.key("PARAM" + h.index());
             case "catfold" -> e.foldCategory(h.index());
+            case "parhide" -> e.g4.toggleHidden(h.index());
             case "ledit" -> {
                 e.layoutEdit = !e.layoutEdit;
                 e.msPick = -1;
@@ -914,6 +915,16 @@ public class DeskBlock extends BaseEntityBlock {
                         e.fixtureAction(acts[row - 1]);
                     }
                 }
+                if (e.aboutTarget.startsWith("SUB ") && e.aboutCh < 0) {
+                    int sn = Integer.parseInt(e.aboutTarget.substring(4)) - 1;
+                    if (row == 3) {
+                        if (e.recFilter != 0 && e.selection.length == 0) {
+                            e.g4.tapParamFilter(true, sn);
+                        } else {
+                            e.g4.tapChanFilter(true, sn);
+                        }
+                    }
+                }
                 if (e.aboutTarget.startsWith("LIST ")) {
                     int l = Integer.parseInt(e.aboutTarget.substring(5));
                     switch (row) {
@@ -928,6 +939,14 @@ public class DeskBlock extends BaseEntityBlock {
                         case 10 -> e.g3.togglePhantom(l);
                         case 11 -> e.g3.cycleBgPriority(l);
                         case 12 -> e.toggleListProp(l, Gap3.L_OOS);
+                        case 13, 14, 15, 16 -> e.g4.toggleExcl(l, Gap4.X_BITS[row - 13]);
+                        case 17 -> {
+                            if (e.recFilter != 0 && e.selection.length == 0) {
+                                e.g4.tapParamFilter(false, l); // no channels picked: the parameters of the Filter keys
+                            } else {
+                                e.g4.tapChanFilter(false, l);
+                            }
+                        }
                         default -> { }
                     }
                 }
@@ -1013,6 +1032,10 @@ public class DeskBlock extends BaseEntityBlock {
                 }
             }
             case Displays.CHANNELS -> {
+                if (e.blind && e.format) {
+                    e.g4.sheetPick(row, col, e.g4.sheetFirst(e.displays.scroll[m]));
+                    return;
+                }
                 int[] shown = e.flexiChans();
                 if (row < shown.length) {
                     e.touchChannel(shown[row]);

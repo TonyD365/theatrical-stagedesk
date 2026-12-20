@@ -64,6 +64,9 @@ final class CueRun {
             if (e.goChanFilter != 0 && (e.goChanFilter == 2) != DeskEngine.multiParam(e, ch)) {
                 continue; // Go To Cue {SingleParam} / {MultiParam}
             }
+            if (!e.g4.listPlays(list, ch)) {
+                continue; // the list's Chan Filter
+            }
             boolean assertCh = asserts(e, list, c, ch) && holds(cues, cue, ch);
             int[] pt = back ? null : c.parts.get((int) c.part[ch]);
             int chUp = (pt != null ? pt[0] : up) * 2, chDown = (pt != null ? pt[1] : down) * 2, chDelay = (pt != null ? pt[2] : delay) * 2;
@@ -73,7 +76,7 @@ final class CueRun {
             }
             int to = e.trackedLevel(cues, cue, ch);
             boolean anyP = false;
-            boolean mvI = c.expl[ch] || assertCh || !inSeq && Math.abs(f.targetI(ch) - to) > 0.001F;
+            boolean mvI = (c.expl[ch] || assertCh || !inSeq && Math.abs(f.targetI(ch) - to) > 0.001F) && e.g4.listParamOk(list, DeskEngine.INT);
             if (mvI) {
                 boolean dn = to < f.out[ch];
                 int dl = dn && ddelay >= 0 ? ddelay : chDelay;
@@ -84,7 +87,7 @@ final class CueRun {
             boolean rgb = false;
             for (int q = 0; q < NP; q++) {
                 float tp = e.trackedParam(cues, cue, ch, q);
-                boolean mv = c.explP[ch * NP + q] || assertCh || !inSeq && Math.abs(f.targetP(ch, q) - tp) > 0.001F;
+                boolean mv = (c.explP[ch * NP + q] || assertCh || !inSeq && Math.abs(f.targetP(ch, q) - tp) > 0.001F) && e.g4.listParamOk(list, q);
                 anyP |= mv;
                 rgb |= mv && q >= DeskEngine.RED && q <= DeskEngine.BLUE;
             }
@@ -100,7 +103,7 @@ final class CueRun {
             }
             for (int q = 0; q < NP; q++) {
                 float tp = e.trackedParam(cues, cue, ch, q);
-                boolean mv = c.explP[ch * NP + q] || assertCh || !inSeq && Math.abs(f.targetP(ch, q) - tp) > 0.001F;
+                boolean mv = (c.explP[ch * NP + q] || assertCh || !inSeq && Math.abs(f.targetP(ch, q) - tp) > 0.001F) && e.g4.listParamOk(list, q);
                 if (!mv && !(path != 0 && rgb && q >= DeskEngine.RED && q <= DeskEngine.BLUE)) {
                     continue;
                 }

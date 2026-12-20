@@ -61,7 +61,7 @@ public class DeskBlockEntity extends BlockEntity {
     /** The archive as the File browser shows it: show name to its version stamps, newest first. */
     public final java.util.TreeMap<String, java.util.List<String>> archive = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
     /** Browser state: Open / Merge expanded, the show whose versions are expanded, the selected row. */
-    public boolean fileOpen = true, fileMerge, fileClear, fileSetup, fileTargets;
+    public boolean fileOpen = true, fileMerge, fileClear, fileSetup, fileTargets, fileXfer;
     public String fileExpand = "";
     public int fileSel = -1;
     /** A dialog over the browser: "" none, "new", "unsaved", "parts"; what it is for ("new", "open", "merge"); its show. */
@@ -107,6 +107,15 @@ public class DeskBlockEntity extends BlockEntity {
             tree(r, "mshow", "mver");
         }
         r.add(new FileRow("new", "New", 1, false, false, false, "", 0));
+        // Eos Browser > File > Export / Import: CSV patch, CSV cues and USITT ASCII cues (files in config/stagedesk/exports)
+        r.add(new FileRow("hdr", "Export / Import", 1, false, true, fileXfer, "", 0));
+        if (fileXfer) {
+            r.add(new FileRow("xp_patch", "Export Patch (CSV)", 2, false, false, false, "", 0));
+            r.add(new FileRow("xc_csv", "Export Cues (CSV)", 2, false, false, false, "", 0));
+            r.add(new FileRow("xc_asc", "Export Cues (USITT ASCII)", 2, false, false, false, "", 0));
+            r.add(new FileRow("ip_patch", "Import Patch (CSV)", 2, false, false, false, "", 0));
+            r.add(new FileRow("ic_asc", "Import Cues (USITT ASCII)", 2, false, false, false, "", 0));
+        }
         // Eos Browser > Setup: System, User and Device settings; a tap changes the value
         r.add(new FileRow("hdr", "Setup", 0, false, true, fileSetup, "", 0));
         if (fileSetup) {
@@ -302,6 +311,10 @@ public class DeskBlockEntity extends BlockEntity {
             }
             case "ver", "mver" -> startFlow(fr.kind().equals("ver") ? "open" : "merge", fr.show(), fr.version());
             case "new" -> startFlow("new", "", 0);
+            case "xp_patch", "xc_csv", "xc_asc", "ip_patch", "ic_asc" -> {
+                engine.g4.xfer(fr.kind(), showName);
+                engine.editCount++;
+            }
             case "hdr" -> {
                 if (fr.text().equals("Record Target Lists")) {
                     fileTargets = !fileTargets;
@@ -309,6 +322,8 @@ public class DeskBlockEntity extends BlockEntity {
                     fileClear = !fileClear;
                 } else if (fr.text().equals("Setup")) {
                     fileSetup = !fileSetup;
+                } else if (fr.text().equals("Export / Import")) {
+                    fileXfer = !fileXfer;
                 }
             }
             case "tlist" -> {

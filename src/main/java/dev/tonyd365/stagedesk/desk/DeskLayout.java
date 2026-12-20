@@ -604,6 +604,10 @@ public final class DeskLayout {
         if (g3p != null) {
             return g3p;
         }
+        String[][] g4p = e.g4.softPages(); // High Priority / Low Priority after Cue n Mark
+        if (g4p != null) {
+            return g4p;
+        }
         if (tk.size() >= 2 && tk.get(tk.size() - 1).equals("MARK") && !tk.get(0).equals("CUE") && !tk.contains("REC") && !tk.contains("QUERY")) {
             return MARK_PAGES;
         }
@@ -907,13 +911,13 @@ public final class DeskLayout {
     }
 
     /** As above, without the categories collapsed in {@code collapsed} (bit per category: Focus 1, Color 2, Beam 4). */
-    public static int[] tableParams(DeskEngine.FixtureType ft, int collapsed) {
+    public static int[] tableParams(DeskEngine.FixtureType ft, long collapsed) {
         // a collapsed category keeps one summary column (marker SUM - category) in place of its parameters
         List<Integer> r = new ArrayList<>();
         boolean[] done = new boolean[3];
         for (int q : TB_ORDER) {
-            if (!ft.has(q)) {
-                continue;
+            if (!ft.has(q) || ((collapsed >> (q + 3)) & 1) != 0) {
+                continue; // not on the fixture, or hidden with [Data] and its tile
             }
             int c = DeskEngine.categoryOf(q);
             if ((collapsed & (1 << c)) == 0) {
@@ -939,7 +943,7 @@ public final class DeskLayout {
         return tableCols(ft, 0);
     }
 
-    public static double[] tableCols(DeskEngine.FixtureType ft, int collapsed) {
+    public static double[] tableCols(DeskEngine.FixtureType ft, long collapsed) {
         int[] ps = tableParams(ft, collapsed);
         double[] x = new double[ps.length + 3];
         x[0] = GRID_X0;
@@ -978,7 +982,7 @@ public final class DeskLayout {
             } else {
                 // a run of one fixture type: its name, the column heads, one row per channel
                 int type = e.type[shown[i]];
-                double[] cols = tableCols(e.fixture(shown[i]), e.collapsedCats);
+                double[] cols = tableCols(e.fixture(shown[i]), e.g4.tableFold());
                 double x1 = cols[cols.length - 1];
                 r.add(new TItem("title", -1, type, GRID_X0, x1, s - TB_TITLE, s));
                 s -= TB_TITLE;
@@ -1056,6 +1060,8 @@ public final class DeskLayout {
         r.add(new MenuRow("zoom", "zoomout", "Zoom Out", false, true, "zoomin", "Zoom In"));
         if (tab == Displays.CHANNELS) {
             r.add(new MenuRow("sub", "sub", (e.blind ? "Blind" : "Live") + (e.tableView ? " Table" : " Summary"), e.menuSub, true, null, null));
+        } else if (tab >= 0 && Gap4.hasConfig(Displays.base(tab))) {
+            r.add(new MenuRow("sub", "sub", Displays.tabName(tab) + " Configuration", e.menuSub, true, null, null)); // Eos: a Tab Configuration menu per display
         }
         return r;
     }
@@ -1063,6 +1069,14 @@ public final class DeskLayout {
     /** The Live / Blind configuration submenu. */
     public static List<MenuRow> subRows(DeskEngine e) {
         List<MenuRow> r = new ArrayList<>();
+        List<Integer> mt = e.displays.tabs.get(Math.max(0, e.menuMon));
+        int mtab = e.menuTab < mt.size() ? mt.get(e.menuTab) : -1;
+        if (mtab >= 0 && mtab != Displays.CHANNELS && Gap4.hasConfig(Displays.base(mtab))) {
+            for (String[] c : e.g4.cfgRows(Displays.base(mtab))) {
+                r.add(new MenuRow(c[0], c[1], c[2], c[3].equals("1"), true, null, null));
+            }
+            return r;
+        }
         r.add(new MenuRow("check", "statusbar", "Suppress Target Status Bar", e.suppressStatus, true, null, null));
         r.add(new MenuRow("check", "mcwrap", "MC Line Wrap", e.mcWrap, true, null, null));
         r.add(new MenuRow("check", "suppresslabels", "Suppress Target Labels", e.suppressLabels, true, null, null));
