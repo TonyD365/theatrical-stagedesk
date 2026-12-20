@@ -2233,7 +2233,7 @@ final class DisplayRenderer {
             for (int i = 0; i < gels.size() && i < 36; i++) {
                 ColorPicker.Gel g = gels.get(i);
                 double gx = b.x0 + (i % cols) * gw, gt = b.s1 - (i / cols) * rowH;
-                int col = (Math.round(g.r() * 2.55F) << 16) | (Math.round(g.g() * 2.55F) << 8) | Math.round(g.b() * 2.55F);
+                int col = e.g5.whitePoint((Math.round(g.r() * 2.55F) << 16) | (Math.round(g.g() * 2.55F) << 8) | Math.round(g.b() * 2.55F)); // Setup: D65 or D50
                 frame(gx + 0.1, gx + gw - 0.1, gt - rowH + 0.1, gt, 0x2A2A2C, col);
                 textC(g.name(), gx, gx + gw, gt - rowH + 0.65, 0.42, (g.g() > 60 && g.r() > 40) || g.g() > 80 ? 0xFF101010 : 0xFFF0F0F0);
             }

@@ -584,6 +584,10 @@ public final class DeskLayout {
 
     /** The softkey pages in force (More SK steps through them). */
     public static String[][] pages(DeskEngine e) {
+        String[][] g5p = e.g5.softPages(); // Copy To in Patch: Plus Show, Only Show, Only Text
+        if (g5p != null) {
+            return g5p;
+        }
         String[][] c = contextPages(e);
         return c != null ? c : e.groupMode ? GROUP_PAGES : e.macroEdit >= 0 ? MACRO_PAGES : e.patchMode ? PATCH_PAGES : e.blind ? BLIND_PAGES : SOFT_PAGES;
     }
@@ -1054,6 +1058,9 @@ public final class DeskLayout {
         if (tab >= 0 && dev.tonyd365.stagedesk.ui.Tabs.isTable(e, Displays.base(tab))) {
             // Eos: only a display that has columns offers them to be reset
             r.add(new MenuRow("row", "resetcols", "Reset Columns", false, true, null, null));
+        }
+        if (tab >= 0 && tab != Displays.BROWSER) {
+            r.add(new MenuRow("check", "favcia", "Favorite CIA Display (star)", e.g5.favCia == tab, true, null, null));
         }
         r.add(new MenuRow("row", "lock", "Lock Frame", e.menuMon >= 0 && e.displays.locked[e.menuMon], true, null, null));
         r.add(new MenuRow("row", "newtabs", "Open New Tabs In This Frame", e.displays.newTabsMon == e.menuMon, true, null, null));

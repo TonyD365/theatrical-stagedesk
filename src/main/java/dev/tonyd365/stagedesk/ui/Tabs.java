@@ -902,6 +902,9 @@ public final class Tabs {
             // Eos: seven section buttons, the Link icon and the size key {A}
             double bx = 0.4;
             for (int i = 0; i < DeskEngine.ABOUT_SECTIONS.length; i++) {
+                if ((e.g5.aboutHidden & (1 << i)) != 0) {
+                    continue; // hidden from the About menu
+                }
                 root.add(Box.at(bx, bx + 5.5, 18.7, 19.9).noClip().paint("aboutBtn", new Object[] {DeskEngine.ABOUT_SECTIONS[i], e.aboutSection == i && e.aboutMode.isEmpty()})
                         .hit(new Hit("aboutsec", i, null, m)));
                 bx += 5.65;
@@ -1007,7 +1010,9 @@ public final class Tabs {
             head.add(Box.at(36, 38.5, CONTENT_S1 - 0.8, CONTENT_S1 + 0.05).noClip().paint("sheetPan", "<").hit(new Hit("mspan", -1, null, m)));
             head.add(Box.at(39, 41.5, CONTENT_S1 - 0.8, CONTENT_S1 + 0.05).noClip().paint("sheetPan", ">").hit(new Hit("mspan", 1, null, m)));
         }
-        root.add(head);
+        if (!e.g5.sheetLimited) {
+            root.add(head); // Limited Expand Mode ([Shift] & [Displays]): the sheet alone, its controls hidden
+        }
         Box grid = Box.at(0, 46, SHEET_TOP - vis * rh, SHEET_TOP).noClip().flags(Box.WHEEL);
         for (int vr = 0; vr < vis; vr++) {
             int abs = top + vr;

@@ -74,6 +74,9 @@ final class CueRun {
             if (!back && c.chTime[ch * 4] >= 0) {
                 chUp = chDown = c.chTime[ch * 4] * 2;
             }
+            if (!back && c.chDelay[ch] >= 0) {
+                chDelay = c.chDelay[ch] * 2; // discrete delay
+            }
             int to = e.trackedLevel(cues, cue, ch);
             boolean anyP = false;
             boolean mvI = (c.expl[ch] || assertCh || !inSeq && Math.abs(f.targetI(ch) - to) > 0.001F) && e.g4.listParamOk(list, DeskEngine.INT);

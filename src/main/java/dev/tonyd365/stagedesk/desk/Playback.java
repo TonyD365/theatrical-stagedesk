@@ -378,6 +378,7 @@ public final class Playback {
         }
         float factor = slot >= 0 && e.pbType(this) == DeskEngine.FT_RATE ? e.subLevel[slot] / 50F : 1;
         factor *= e.subRateFactor();
+        factor *= e.g5.rateFactor(slot);
         if (autoGoAt >= 0 && !fades.paused && (sinceGo += factor) >= autoGoAt) {
             autoGoAt = -1;
             go(e, ++e.moveStamp);

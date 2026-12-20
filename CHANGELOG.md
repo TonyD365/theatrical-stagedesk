@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+Eos gap batch 5a (builds on batch 4): fans of references, times and delays; Patch Copy / Move with the show; Swap; universes; Stop All; Master Only and Global Effects faders; Rate override; Random Modifier; show control Level By Address and sunrise / sunset; CIA, About, encoder and Setup switches.
+
+### New
+- **Fan references and timing:** `Thru` over palettes (referenced when more than two, absolute between two), times, delays (`Cue` parts too), with the fan styles.
+- **Patch:** `At u /` and `Address u /` select, move and unpatch a universe; `Copy To` with `Plus Show`, `Only Show`, `Only Text`; `Move To` and `Swap` through the whole show.
+- **Text fields:** rename `Text 1`..`10` and delete a keyword from every channel.
+- **Stop All** (`Stop Effect` twice, recorded in cues, shown `STOP`), `Stop Effect` on channels and on a fader.
+- **Faders:** Master Only and Global Effects types, `Fader n At level`, `Fader n Type k`, `Copy To ... Attrs Only`, `Update` + sub bump, `Learn` + Load, `Rate` + Load, `Record` + Load for the next cue.
+- **Rate override** with `Rate n`, **Random Modifier** for effects, channel **discrete delays**.
+- **Show control events:** Level By Address and Before / After Sunrise / Sunset.
+- **Switches and Setup:** favorite Displays display, Lock / Collapse CIA, Collapse Params, Lock and Flexi Encoders, hide About tabs, Next / Last Unpatched, Magic Sheet Limited Expand, 24 Hour Clock, In-Cell Editing, Record Target Color Brightness, Create Virtual HSB, Display Colors In D65. About is linked by default.
+
+### Not done in batch 5a
+- Icon library, scroller fan curves (this app has no scrollers); Collapse CIA, Flexi Encoders, Collapse Params, Record Target Color Brightness, Create Virtual HSB and D65 keep their state, keys and Setup items but do not change the drawing yet (screen redesign is on feat/eos-look).
+
+---
+
 Eos gap batch 4 (builds on batch 3): Staging in Blind, Data and tile hiding, Tab Configuration, Eos keyboard shortcuts, CSV / ASCII import and export, Blind Spreadsheet, cue list filters and Exclude flags, Create Mark Cue and priority marks.
 
 ### New
